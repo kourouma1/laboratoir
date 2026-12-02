@@ -90,6 +90,10 @@ def tester(fichier, limite_ms, limite_premier_ms):
     sorties = [l for l in r.stdout.splitlines() if l.strip()]
     temps = [(int(m.group(1)), float(m.group(2)))
              for m in (MOTIF_TOUR.match(l) for l in r.stderr.splitlines()) if m]
+    ecarts = [l for l in r.stderr.splitlines() if "ECART" in l]
+    if ecarts:
+        ok = False
+        print(f"  ECHEC  {nom} : la simulation diffère de l'arbitre ({len(ecarts)} tours) : {ecarts[0].strip()}")
     if len(sorties) != len(temps):
         ok = False
         print(f"  ECHEC  {nom} : {len(sorties)} lignes en sortie pour {len(temps)} tours")
