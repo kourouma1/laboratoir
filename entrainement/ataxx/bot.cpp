@@ -1,26 +1,6 @@
 // =============================================================================
-// ODC Champions 2026 - Bot Programming (C++17, un seul fichier)
-// =============================================================================
-// Les zones à adapter à l'énoncé sont marquées :   >>> A ADAPTER <<<
-//
-// Plan du fichier
-//   1. Configuration          (temps limites, stratégie, debug)
-//   2. Outils                 (debug, chrono, lecture des entrées)
-//   3. Modèle du jeu          (Partie = données fixes, Etat = données du tour, Action)
-//   4. Lecture des entrées    (init + chaque tour)              >>> A ADAPTER <<<
-//   5. Règles du jeu          (actions légales + simulation)    >>> A ADAPTER <<<
-//   6. Évaluation             (note d'un état)                  >>> A ADAPTER <<<
-//   7. Stratégies             (secours, glouton, beam search)
-//   8. Boucle principale      (répond TOUJOURS)
-//
-// Le protocole actuel est un EXEMPLE (des unités qui ramassent des ressources),
-// pour que le fichier tourne tel quel avec tests/exemple_entree.txt.
-//
-// Règles de sécurité C++ (un plantage = un match perdu) :
-//   - pas de pointeurs bruts, pas de new/delete : std::vector, std::array ;
-//   - tester avec outils/tester.py, qui compile avec les détecteurs d'erreurs
-//     (AddressSanitizer + UBSan + contrôle des index des vector) ;
-//   - try/catch rattrape les exceptions, mais PAS une segmentation fault.
+// ENTRAÎNEMENT - Ataxx (https://www.codingame.com/multiplayer/bot-programming/ataxx)
+// Le squelette bot.cpp adapté : mêmes 8 sections. Changements signalés par [ADAPTÉ].
 // =============================================================================
 #pragma GCC optimize("O3,inline,omit-frame-pointer,unroll-loops")
 
@@ -28,7 +8,6 @@
 #include <array>
 #include <chrono>
 #include <climits>
-#include <cmath>
 #include <cstdint>
 #include <cstdlib>
 #include <iostream>
@@ -40,20 +19,15 @@
 using namespace std;
 
 // =============================================================================
-// 1. CONFIGURATION
+// 1. CONFIGURATION                                                     [ADAPTÉ]
 // =============================================================================
 constexpr bool DEBUG = true;
-constexpr bool ECHO_ENTREES = false;   // true : recopie chaque ligne lue sur stderr (rejouer un tour en local)
+constexpr bool ECHO_ENTREES = false;
 
-// Temps limites en millisecondes : les lire dans l'énoncé et garder une GROSSE MARGE (~50 %).
-// Vu à l'entraînement (limite 100 ms) : timeouts avec 80 ms PUIS avec 65 ms (à-coup serveur de 50 ms).
-constexpr double TEMPS_PREMIER_TOUR_MS = 900.0;   // ex. limite 1000 ms au 1er tour
-constexpr double TEMPS_TOUR_MS = 25.0;            // ex. limite 50 ms par tour
-
-enum class Strategie { GLOUTON, BEAM };
-constexpr Strategie STRATEGIE = Strategie::BEAM;
-constexpr int BEAM_LARGEUR = 200;
-constexpr int BEAM_PROFONDEUR = 6;
+// Énoncé : 1000 ms au 1er tour, 100 ms ensuite -> on en prend la moitié.
+constexpr double TEMPS_PREMIER_TOUR_MS = 500.0;
+constexpr double TEMPS_TOUR_MS = 50.0;
+constexpr int PROFONDEUR_MAX = 30;
 
 // =============================================================================
 // 2. OUTILS
@@ -63,7 +37,6 @@ constexpr int BEAM_PROFONDEUR = 6;
 struct Chrono {
     chrono::steady_clock::time_point debut = chrono::steady_clock::now();
     double limite_ms = TEMPS_TOUR_MS;
-
     void demarrer(double limite) { debut = chrono::steady_clock::now(); limite_ms = limite; }
     double ecoule_ms() const {
         return chrono::duration<double, milli>(chrono::steady_clock::now() - debut).count();
@@ -72,7 +45,7 @@ struct Chrono {
 };
 Chrono CHRONO;
 
-struct FinDePartie {};   // levée quand l'entrée est terminée
+struct FinDePartie {};
 
 string lireLigne() {
     string ligne;
@@ -82,212 +55,263 @@ string lireLigne() {
     return ligne;
 }
 
-// Lit une ligne et la découpe en valeurs :  int a, b; lireValeurs(a, b);
 template <typename... T>
 void lireValeurs(T&... valeurs) {
     istringstream flux(lireLigne());
     (flux >> ... >> valeurs);
 }
 
-constexpr array<int, 4> DX = {0, 1, 0, -1};
-constexpr array<int, 4> DY = {-1, 0, 1, 0};
-
-inline int manhattan(int ax, int ay, int bx, int by) { return abs(ax - bx) + abs(ay - by); }
-
 // =============================================================================
-// 3. MODÈLE DU JEU
+// 3. MODÈLE DU JEU                                                     [ADAPTÉ]
 // =============================================================================
-struct Partie {                 // Données qui NE changent PAS pendant la partie
-    int mon_id = 0;
-    int largeur = 0, hauteur = 0;
-    bool dansGrille(int x, int y) const { return x >= 0 && x < largeur && y >= 0 && y < hauteur; }
-    // Pré-calculs du 1er tour (distances BFS, etc.) : à ajouter ici.
+constexpr int N = 7, NB_CASES = N * N;
+constexpr char VIDE = '.', MUR = '#';
+
+inline bool dansPlateau(int x, int y) { return x >= 0 && x < N && y >= 0 && y < N; }
+inline int idx(int x, int y) { return y * N + x; }      // y = 0 : rangée du bas (« 1 »)
+
+struct Partie {
+    int moi = 0;
 };
 Partie PARTIE;
 
-struct Entite {
-    int id = 0, type = 0, proprio = 0, x = 0, y = 0, valeur = 0;
-};
-
-// Etat d'UN tour. Copié à chaque simulation : garder des types simples
-// (vector/array d'entiers). Pour aller plus vite plus tard : std::array de taille fixe.
 struct Etat {
-    int tour = 0;
-    vector<Entite> mes_unites, adv_unites, ressources;
-    int mon_score = 0, adv_score = 0;
+    array<char, NB_CASES> plateau{};    // '.', '#', '0', '1'
+    int joueur = 0;                     // joueur qui doit jouer
 };
 
-enum class TypeAction : uint8_t { WAIT, MOVE };
 struct Action {
-    TypeAction type = TypeAction::WAIT;
-    int id = -1, x = 0, y = 0;
+    int8_t depuis = -1;                 // -1 = clonage (spawn), sinon case de départ du saut
+    int8_t vers = -1;                   // case d'arrivée ; -1 = aucune action (« random »)
 };
 
+// Voisins à distance 1 (clonage + conversion) et à distance 2 (saut), pré-calculés.
+array<vector<int8_t>, NB_CASES> VOISINS1, VOISINS2;
+
+void precalculerVoisins() {
+    for (int y = 0; y < N; ++y)
+        for (int x = 0; x < N; ++x)
+            for (int dy = -2; dy <= 2; ++dy)
+                for (int dx = -2; dx <= 2; ++dx) {
+                    int nx = x + dx, ny = y + dy, d = max(abs(dx), abs(dy));
+                    if (d == 0 || !dansPlateau(nx, ny)) continue;
+                    (d == 1 ? VOISINS1 : VOISINS2)[idx(x, y)].push_back(static_cast<int8_t>(idx(nx, ny)));
+                }
+}
+
 // =============================================================================
-// 4. LECTURE DES ENTRÉES                                    >>> A ADAPTER <<<
+// 4. LECTURE DES ENTRÉES                                               [ADAPTÉ]
 // =============================================================================
+vector<string> ACTIONS_ARBITRE;         // coups légaux donnés par l'arbitre (on joue TOUJOURS l'un d'eux)
+
 Partie lireInit() {
     Partie p;
-    lireValeurs(p.mon_id);
-    lireValeurs(p.largeur, p.hauteur);
+    lireValeurs(p.moi);
     return p;
 }
 
-// Le chrono démarre dès la 1re ligne reçue : c'est là que CodinGame commence à compter.
 Etat lireTour(int numero) {
     string premiere = lireLigne();
     CHRONO.demarrer(numero == 0 ? TEMPS_PREMIER_TOUR_MS : TEMPS_TOUR_MS);
 
     Etat e;
-    e.tour = numero;
-    int n = stoi(premiere);
-    for (int i = 0; i < n; ++i) {
-        Entite ent;
-        lireValeurs(ent.id, ent.type, ent.proprio, ent.x, ent.y, ent.valeur);
-        if (ent.type == 0) {
-            (ent.proprio == PARTIE.mon_id ? e.mes_unites : e.adv_unites).push_back(ent);
-        } else {
-            e.ressources.push_back(ent);
-        }
+    e.joueur = PARTIE.moi;
+    for (int i = 0; i < N; ++i) {                          // 1re ligne = rangée du bas
+        string ligne = (i == 0) ? premiere : lireLigne();
+        if (static_cast<int>(ligne.size()) < N) throw runtime_error("ligne de plateau trop courte : " + ligne);
+        for (int x = 0; x < N; ++x) e.plateau[idx(x, i)] = ligne[x];
+    }
+    string dernier = lireLigne();
+    (void)dernier;
+    int nb = 0;
+    lireValeurs(nb);
+    ACTIONS_ARBITRE.clear();
+    for (int i = 0; i < nb; ++i) {
+        string a;
+        lireValeurs(a);
+        ACTIONS_ARBITRE.push_back(a);
     }
     return e;
 }
 
-string formater(const Action& a) {                         // >>> A ADAPTER <<<
-    if (a.type == TypeAction::MOVE)
-        return "MOVE " + to_string(a.id) + " " + to_string(a.x) + " " + to_string(a.y);
-    return "WAIT";
+string caseTexte(int c) {
+    return string(1, static_cast<char>('a' + c % N)) + static_cast<char>('1' + c / N);
+}
+
+string formater(const Action& a) {
+    if (a.vers < 0) return "random";
+    return (a.depuis >= 0 ? caseTexte(a.depuis) : "") + caseTexte(a.vers);
 }
 
 // =============================================================================
-// 5. RÈGLES DU JEU : actions légales + simulation           >>> A ADAPTER <<<
+// 5. RÈGLES DU JEU : actions légales + simulation                      [ADAPTÉ]
 // =============================================================================
-void actionsLegales(const Etat& e, vector<Action>& sortie) {
+inline char pion(int j) { return static_cast<char>('0' + j); }
+
+// Clonages (une seule fois par case d'arrivée) puis sauts.
+void actionsLegales(const Etat& e, int j, vector<Action>& sortie) {
     sortie.clear();
-    sortie.push_back(Action{});                              // WAIT toujours possible
-    for (const Entite& u : e.mes_unites) {
-        for (int d = 0; d < 4; ++d) {
-            int nx = u.x + DX[d], ny = u.y + DY[d];
-            if (PARTIE.dansGrille(nx, ny)) sortie.push_back(Action{TypeAction::MOVE, u.id, nx, ny});
-        }
+    const char moi = pion(j);
+    array<bool, NB_CASES> deja{};
+    for (int c = 0; c < NB_CASES; ++c) {
+        if (e.plateau[c] != moi) continue;
+        for (int8_t v : VOISINS1[c])
+            if (e.plateau[v] == VIDE && !deja[v]) { deja[v] = true; sortie.push_back(Action{-1, v}); }
+    }
+    for (int c = 0; c < NB_CASES; ++c) {
+        if (e.plateau[c] != moi) continue;
+        for (int8_t v : VOISINS2[c])
+            if (e.plateau[v] == VIDE) sortie.push_back(Action{static_cast<int8_t>(c), v});
     }
 }
 
-// Applique notre action à une COPIE de l'état. Plus la simulation colle aux vraies
-// règles, plus la recherche est forte.
-Etat simuler(const Etat& e, const Action& a) {
-    Etat s = e;
-    s.tour++;
-    if (a.type == TypeAction::MOVE) {
-        for (Entite& u : s.mes_unites) {
-            if (u.id != a.id) continue;
-            u.x = a.x;
-            u.y = a.y;
-            for (size_t i = 0; i < s.ressources.size(); ++i) {
-                if (s.ressources[i].x == a.x && s.ressources[i].y == a.y) {
-                    s.mon_score += s.ressources[i].valeur;
-                    s.ressources.erase(s.ressources.begin() + i);
-                    break;
-                }
-            }
-            break;
-        }
+// Joue l'action de e.joueur (sur place) et passe la main.
+void jouer(Etat& e, const Action& a) {
+    const char moi = pion(e.joueur), lui = pion(1 - e.joueur);
+    if (a.vers >= 0) {
+        if (a.depuis >= 0) e.plateau[a.depuis] = VIDE;      // saut : la case de départ se vide
+        e.plateau[a.vers] = moi;
+        for (int8_t v : VOISINS1[a.vers])
+            if (e.plateau[v] == lui) e.plateau[v] = moi;     // conversion des voisins
     }
-    return s;
+    e.joueur = 1 - e.joueur;
+}
+
+int compter(const Etat& e, int j) {
+    return static_cast<int>(count(e.plateau.begin(), e.plateau.end(), pion(j)));
 }
 
 // =============================================================================
-// 6. ÉVALUATION                                             >>> A ADAPTER <<<
+// 6. ÉVALUATION                                                        [ADAPTÉ]
 // =============================================================================
-// Note un état de NOTRE point de vue : plus c'est haut, mieux c'est.
-// Gros poids pour ce qui fait gagner, petits poids pour les heuristiques.
-double evaluer(const Etat& e) {
-    double note = (e.mon_score - e.adv_score) * 1000.0;
-    if (!e.ressources.empty()) {
-        for (const Entite& u : e.mes_unites) {
-            int meilleure = INT_MAX;
-            for (const Entite& r : e.ressources) meilleure = min(meilleure, manhattan(u.x, u.y, r.x, r.y));
-            note -= meilleure;
-        }
-    }
-    return note;
+constexpr int GAGNE = 1000000;
+
+// Du point de vue du joueur `j` : différence de pions (c'est ce qui décide la partie).
+int evaluer(const Etat& e, int j) {
+    int a = compter(e, j), b = compter(e, 1 - j);
+    if (b == 0) return GAGNE;
+    if (a == 0) return -GAGNE;
+    return (a - b) * 100;
 }
 
 // =============================================================================
-// 7. STRATÉGIES
+// 7. STRATÉGIE : negamax alpha-beta + approfondissement itératif       [ADAPTÉ]
 // =============================================================================
-Action actionSecours(const Etat&) { return Action{}; }       // TOUJOURS valide
+struct Temps {};
+long long NOEUDS = 0;
 
-Action strategieGlouton(const Etat& e) {
-    Action meilleure = actionSecours(e);
-    double meilleure_note = -1e300;
+// Nombre de pions adverses convertis par l'action : sert à trier les coups (meilleurs d'abord).
+int gain(const Etat& e, const Action& a) {
+    const char lui = pion(1 - e.joueur);
+    int n = 0;
+    for (int8_t v : VOISINS1[a.vers]) n += (e.plateau[v] == lui);
+    return n * 2 + (a.depuis < 0 ? 1 : 0);                  // à gain égal, un clonage vaut mieux
+}
+
+void trier(const Etat& e, vector<Action>& actions) {
+    stable_sort(actions.begin(), actions.end(),
+                [&](const Action& x, const Action& y) { return gain(e, x) > gain(e, y); });
+}
+
+int negamax(const Etat& e, int prof, int alpha, int beta, bool passe_avant) {
+    if ((++NOEUDS & 63) == 0 && CHRONO.fini()) throw Temps{};
+    const int j = e.joueur;
+    if (compter(e, 1 - j) == 0) return GAGNE + prof;
+    if (compter(e, j) == 0) return -GAGNE - prof;
+    if (prof == 0) return evaluer(e, j);
+
     vector<Action> actions;
-    actionsLegales(e, actions);
+    actionsLegales(e, j, actions);
+    if (actions.empty()) {
+        if (passe_avant) {                                 // personne ne peut jouer : fin de partie
+            int d = compter(e, j) - compter(e, 1 - j);
+            return d > 0 ? GAGNE + prof : d < 0 ? -GAGNE - prof : 0;
+        }
+        Etat s = e;
+        s.joueur = 1 - j;                                  // on passe
+        return -negamax(s, prof - 1, -beta, -alpha, true);
+    }
+    trier(e, actions);
+    int meilleur = -GAGNE * 2;
     for (const Action& a : actions) {
-        if (CHRONO.fini()) break;
-        double note = evaluer(simuler(e, a));
-        if (note > meilleure_note) { meilleure_note = note; meilleure = a; }
+        Etat s = e;
+        jouer(s, a);
+        int v = -negamax(s, prof - 1, -beta, -alpha, false);
+        meilleur = max(meilleur, v);
+        alpha = max(alpha, v);
+        if (alpha >= beta) break;
     }
-    return meilleure;
+    return meilleur;
 }
 
-struct Noeud {
-    double note;
-    Etat etat;
-    Action premiere;
-};
+// Traduit un coup texte de l'arbitre (« b7 » ou « a7c7 ») en Action interne.
+bool lireAction(const string& t, Action& a) {
+    auto cas = [](const string& s, size_t i) {
+        int x = s[i] - 'a', y = s[i + 1] - '1';
+        return dansPlateau(x, y) ? idx(x, y) : -1;
+    };
+    if (t.size() == 2) { int v = cas(t, 0); if (v < 0) return false; a = Action{-1, static_cast<int8_t>(v)}; return true; }
+    if (t.size() == 4) {
+        int d = cas(t, 0), v = cas(t, 2);
+        if (d < 0 || v < 0) return false;
+        a = Action{static_cast<int8_t>(d), static_cast<int8_t>(v)};
+        return true;
+    }
+    return false;
+}
 
-// Beam search : garde les BEAM_LARGEUR meilleurs états à chaque profondeur,
-// s'arrête proprement quand le temps est écoulé.
-Action strategieBeam(const Etat& e) {
-    Action meilleure = strategieGlouton(e);                 // une réponse toujours prête
-    double meilleure_note = -1e300;
+Action actionSecours(const Etat&) {
+    Action a;                                              // « random » : toujours accepté
+    if (!ACTIONS_ARBITRE.empty()) lireAction(ACTIONS_ARBITRE[0], a);
+    return a;
+}
 
-    vector<Noeud> faisceau{Noeud{evaluer(e), e, Action{}}};
-    vector<Noeud> candidats;
-    vector<Action> actions;
-    int profondeur_atteinte = 0;
+Action decider(const Etat& etat) {
+    // Coups candidats = ceux de l'arbitre (jamais de coup illégal).
+    vector<Action> racine;
+    for (const string& t : ACTIONS_ARBITRE) { Action a; if (lireAction(t, a)) racine.push_back(a); }
 
-    for (int prof = 0; prof < BEAM_PROFONDEUR && !CHRONO.fini(); ++prof) {
-        candidats.clear();
-        for (const Noeud& n : faisceau) {
-            actionsLegales(n.etat, actions);
-            for (const Action& a : actions) {
-                if (CHRONO.fini()) break;
-                Etat s = simuler(n.etat, a);
-                double note = evaluer(s);
-                candidats.push_back(Noeud{note, std::move(s), prof == 0 ? a : n.premiere});
+    // Contrôle de la simulation : nos coups légaux doivent être exactement ceux de l'arbitre.
+    vector<Action> nous;
+    actionsLegales(etat, etat.joueur, nous);
+    if (nous.size() != racine.size()) DBG("  ECART coups légaux : nous " << nous.size() << " / arbitre " << racine.size());
+
+    if (racine.empty()) return Action{};
+    trier(etat, racine);
+    Action meilleure = racine[0];
+    NOEUDS = 0;
+    int prof_finie = 0, note_finie = 0;
+    try {
+        for (int prof = 1; prof <= PROFONDEUR_MAX; ++prof) {
+            int alpha = -GAGNE * 3, note_prof = -GAGNE * 3;
+            Action meilleure_prof = racine[0];
+            for (const Action& a : racine) {
+                Etat s = etat;
+                jouer(s, a);
+                int v = -negamax(s, prof - 1, -GAGNE * 3, -alpha, false);
+                if (v > note_prof) { note_prof = v; meilleure_prof = a; }
+                alpha = max(alpha, v);
             }
-            if (CHRONO.fini()) break;
+            meilleure = meilleure_prof;
+            prof_finie = prof;
+            note_finie = note_prof;
+            // Le meilleur coup de cette profondeur est essayé en premier à la suivante.
+            auto it = find_if(racine.begin(), racine.end(),
+                              [&](const Action& a) { return a.depuis == meilleure.depuis && a.vers == meilleure.vers; });
+            if (it != racine.end()) rotate(racine.begin(), it, it + 1);
+            if (abs(note_prof) >= GAGNE) break;
         }
-        if (candidats.empty()) break;
-        size_t garder = min(candidats.size(), static_cast<size_t>(BEAM_LARGEUR));
-        partial_sort(candidats.begin(), candidats.begin() + garder, candidats.end(),
-                     [](const Noeud& a, const Noeud& b) { return a.note > b.note; });
-        candidats.resize(garder);
-        faisceau.swap(candidats);
-        profondeur_atteinte = prof + 1;
-        if (faisceau.front().note > meilleure_note) {
-            meilleure_note = faisceau.front().note;
-            meilleure = faisceau.front().premiere;
-        }
+    } catch (const Temps&) {
     }
-    DBG("  beam: profondeur " << profondeur_atteinte);
+    DBG("  negamax: profondeur " << prof_finie << " note " << note_finie << " noeuds " << NOEUDS);
     return meilleure;
-}
-
-// 1er tour uniquement : on a plus de temps. Remplir les pré-calculs de PARTIE.
-void precalculer(const Etat&) {}
-
-Action decider(const Etat& e) {
-    if (e.tour == 0) precalculer(e);
-    return STRATEGIE == Strategie::BEAM ? strategieBeam(e) : strategieGlouton(e);
 }
 
 // =============================================================================
 // 8. BOUCLE PRINCIPALE
 // =============================================================================
 int main() {
+    precalculerVoisins();
     try {
         PARTIE = lireInit();
     } catch (const FinDePartie&) {
@@ -299,19 +323,19 @@ int main() {
         try {
             etat = lireTour(tour);
         } catch (const FinDePartie&) {
-            break;                                           // fin de partie
+            break;
         }
 
         Action action = actionSecours(etat);
         try {
             action = decider(etat);
         } catch (const exception& ex) {
-            cerr << "EXCEPTION: " << ex.what() << endl;      // visible dans la console...
+            cerr << "EXCEPTION: " << ex.what() << endl;
         } catch (...) {
-            cerr << "EXCEPTION inconnue" << endl;            // ...mais on joue quand même
+            cerr << "EXCEPTION inconnue" << endl;
         }
 
-        cout << formater(action) << endl;                    // endl = flush : obligatoire
+        cout << formater(action) << endl;
         DBG("[T" << tour << "] " << CHRONO.ecoule_ms() << " ms -> " << formater(action));
     }
     return 0;
