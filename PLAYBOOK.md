@@ -119,6 +119,28 @@ Tout reste local : le jeton ne quitte pas la machine.
 5. Si c'est mieux que la meilleure version : `python3 outils/sauver.py "rang X" --meilleure`.
    Sinon : `cp versions/MEILLEURE.cpp bot.cpp` puis resoumettre.
 
+## Versions (git)
+
+Chaque `sauver.py` et chaque `cg.py soumettre` crée un commit git + une étiquette `<jeu>-vNNN`
+(`competition-vNNN` pour `bot.cpp`), et `--meilleure` déplace l'étiquette `<jeu>-meilleure`.
+```
+git log --oneline                          # historique
+git tag -l "competition-*"                 # versions de la compétition
+git diff competition-v003 competition-v004 -- bot.cpp    # qu'est-ce qui a changé ?
+cp versions/MEILLEURE.cpp bot.cpp          # revenir à la meilleure version
+```
+Nouveau jeu d'entraînement : `python3 outils/nouveau_jeu.py <pretty_id>` (dossier, énoncé, v001).
+
+## Leçons de l'entraînement Ataxx (à appliquer demain dès la 1re partie)
+
+1. **Ne pas croire l'énoncé sur l'orientation** : l'énoncé disait « de bas en haut », c'était
+   l'inverse. Le bot jouait sur un plateau retourné et perdait tous ses pions.
+2. **Si l'arbitre donne la liste des coups légaux : la comparer à la nôtre, texte par texte**
+   (pas seulement le nombre : un plateau retourné a le même nombre de coups). Écrire `ECART` sur
+   stderr en cas de différence : `tester.py` refuse alors la soumission.
+3. **Toujours jouer un coup de la liste de l'arbitre** (jamais de coup illégal).
+4. **`--limite` de `tester.py` = la VRAIE limite de l'énoncé**, le bot utilise la moitié.
+
 ## Comment devenir 1er (ce qui fait la différence)
 
 1. **Ne jamais planter et ne jamais dépasser le temps.** Un timeout ou une segmentation
