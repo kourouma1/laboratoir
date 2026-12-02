@@ -1,0 +1,8 @@
+# Généré / personnel : jamais versionné
+build/
+logs/
+donnees/
+tableau/donnees.js
+tableau/donnees.js.tmp
+__pycache__/
+*.pyc
