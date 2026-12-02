@@ -1,0 +1,18 @@
+read id:int
+
+gameloop
+loop 7 read line:word(8)
+read lastAction:word(50)
+read actionsCount:int
+loop actionsCount read action:word(5)
+write random
+
+INPUT
+id: your id
+line: horizontal row
+lastAction: last action made by the opponent ("null" if it's the first turn), several actions split by ';'
+actionsCount: number of legal actions
+action: the action
+
+OUTPUT
+e.g. b7 (spawn a disc on the cell), a7c7 (make a jump from a7 to c7)
