@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tableau de bord CodinGame</title>
+<script>
+  /* Thème et barre réduite appliqués avant l'affichage (pas de clignotement). */
+  try {
+    const t = localStorage.getItem("cg-theme");
+    if (t) document.documentElement.dataset.theme = t;
+    if (localStorage.getItem("cg-barre") === "reduite") document.documentElement.dataset.barre = "reduite";
+  } catch (e) {}
+</script>
 <style>
   /* ---------- Thème : rôles de couleur (clair / sombre) ---------- */
   :root {
@@ -51,28 +59,154 @@
     margin: 0; background: var(--page); color: var(--texte);
     font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
   }
-  .conteneur { max-width: 1180px; margin: 0 auto; padding: 20px 20px 48px; }
-  header.entete {
-    display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px;
-    justify-content: space-between; margin-bottom: 16px;
-  }
-  h1 { font-size: 20px; margin: 0; font-weight: 650; }
+  h1 { font-size: 20px; margin: 0; font-weight: 650; line-height: 1.25; }
   .sous-titre { color: var(--texte-2); font-size: 13px; margin-top: 2px; }
-  .commandes { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   button, .bouton {
     font: inherit; color: var(--texte); background: var(--surface);
     border: 1px solid var(--bord); border-radius: 8px; padding: 6px 12px; cursor: pointer;
   }
   button:hover { background: var(--surface-2); }
   button:focus-visible, a:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  label.case { display: inline-flex; gap: 6px; align-items: center; color: var(--texte-2); font-size: 13px; }
 
-  nav.onglets { display: flex; gap: 4px; border-bottom: 1px solid var(--grille); margin-bottom: 20px; overflow-x: auto; }
-  nav.onglets button {
-    border: none; border-bottom: 2px solid transparent; border-radius: 0; background: none;
-    padding: 10px 14px; color: var(--texte-2); white-space: nowrap;
+  /* ---------- Squelette : barre latérale + contenu ---------- */
+  :root { --largeur-barre: 260px; }
+  .appli {
+    display: grid; grid-template-columns: var(--largeur-barre) minmax(0, 1fr);
+    min-height: 100vh; transition: grid-template-columns .2s ease;
   }
-  nav.onglets button[aria-selected="true"] { color: var(--texte); border-bottom-color: var(--accent); font-weight: 600; }
+  .barre-laterale {
+    position: sticky; top: 0; align-self: start; height: 100vh;
+    display: flex; flex-direction: column; gap: 18px;
+    overflow-y: auto; overflow-x: hidden;
+    background: var(--surface); border-right: 1px solid var(--bord); padding: 16px 12px;
+  }
+  .masquable { min-width: 0; }
+
+  /* Marque */
+  .marque { display: flex; align-items: center; gap: 10px; padding: 2px 6px; min-height: 40px; }
+  .marque .logo {
+    flex: none; width: 36px; height: 36px; border-radius: 10px; background: var(--accent); color: #fff;
+    display: grid; place-items: center; font-weight: 700; font-size: 13px; letter-spacing: .04em;
+  }
+  .marque .nom { font-weight: 650; font-size: 15px; line-height: 1.2; white-space: nowrap; }
+  .marque .petit { color: var(--texte-2); font-size: 12px; white-space: nowrap; }
+
+  /* Carte de contexte : où en est le bot */
+  .contexte-carte { background: var(--surface-2); border-radius: 12px; padding: 12px; display: grid; gap: 7px; font-size: 13px; }
+  .contexte-carte .cible-ctx { font-size: 12px; color: var(--texte-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .contexte-carte .ligne-ctx { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .contexte-carte .lbl { color: var(--texte-2); }
+  .contexte-carte .val { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+  .contexte-carte .badge { justify-self: start; background: var(--surface); }
+  .contexte-carte .note { color: var(--texte-2); font-size: 12px; }
+  .ligue-puce { display: inline-flex; align-items: center; gap: 6px; }
+  .ligue-puce i { width: 10px; height: 10px; border-radius: 50%; background: var(--texte-2); }
+
+  /* Navigation */
+  .navigation { display: flex; flex-direction: column; gap: 2px; }
+  .navigation .titre-groupe {
+    font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em;
+    color: var(--texte-2); padding: 0 10px 6px;
+  }
+  .navigation .espace { height: 12px; }
+  .navigation a {
+    position: relative; display: flex; align-items: center; gap: 12px; padding: 9px 10px;
+    border-radius: 8px; color: var(--texte-2); text-decoration: none; font-weight: 500; white-space: nowrap;
+  }
+  .navigation a:hover { background: var(--surface-2); color: var(--texte); }
+  .navigation a[aria-current="page"] {
+    background: color-mix(in srgb, var(--accent) 12%, var(--surface)); color: var(--texte); font-weight: 600;
+  }
+  .navigation a[aria-current="page"]::before {
+    content: ""; position: absolute; left: -12px; top: 8px; bottom: 8px; width: 3px;
+    border-radius: 0 3px 3px 0; background: var(--accent);
+  }
+  .icone {
+    flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor;
+    stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s ease;
+  }
+  .navigation a[aria-current="page"] .icone { color: var(--accent); }
+  .compteur {
+    margin-left: auto; min-width: 22px; height: 20px; padding: 0 7px; border-radius: 999px;
+    background: var(--surface-2); color: var(--texte-2); font-size: 12px; font-weight: 600;
+    display: inline-grid; place-items: center; font-variant-numeric: tabular-nums;
+  }
+  .compteur:empty { display: none; }
+  .navigation a[aria-current="page"] .compteur { background: var(--surface); color: var(--texte); }
+
+  /* Pied de la barre : réglages */
+  .pied-barre { margin-top: auto; display: grid; gap: 2px; border-top: 1px solid var(--grille); padding-top: 12px; }
+  .pied-barre button, .pied-barre .interrupteur {
+    display: flex; align-items: center; gap: 12px; width: 100%; border: none; background: none;
+    border-radius: 8px; padding: 8px 10px; color: var(--texte-2); text-align: left; white-space: nowrap;
+    cursor: pointer; font: inherit;
+  }
+  .pied-barre button:hover, .pied-barre .interrupteur:hover { background: var(--surface-2); color: var(--texte); }
+  .interrupteur { position: relative; }
+  .interrupteur input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+  .glissiere {
+    margin-left: auto; flex: none; width: 32px; height: 18px; border-radius: 999px;
+    background: var(--axe); position: relative; transition: background .15s;
+  }
+  .glissiere::after {
+    content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px;
+    border-radius: 50%; background: #fff; transition: transform .15s;
+  }
+  .interrupteur input:checked + .glissiere { background: var(--accent); }
+  .interrupteur input:checked + .glissiere::after { transform: translateX(14px); }
+  .interrupteur input:focus-visible + .glissiere { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .maj { font-size: 12px; color: var(--texte-2); padding: 6px 10px 0; white-space: nowrap; }
+
+  /* Contenu */
+  .principal { min-width: 0; }
+  .barre-haut {
+    position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 12px;
+    padding: 14px 28px; border-bottom: 1px solid var(--grille);
+    background: color-mix(in srgb, var(--page) 88%, transparent); backdrop-filter: blur(8px);
+  }
+  .conteneur { max-width: 1180px; margin: 0 auto; padding: 24px 28px 48px; }
+  .bouton-icone { display: none; place-items: center; width: 38px; height: 38px; padding: 0; flex: none; }
+  .voile { display: none; }
+
+  /* Barre réduite (ordinateur) : icônes seules */
+  @media (min-width: 901px) {
+    :root[data-barre="reduite"] { --largeur-barre: 76px; }
+    :root[data-barre="reduite"] .masquable { display: none !important; }
+    :root[data-barre="reduite"] .marque,
+    :root[data-barre="reduite"] .navigation a,
+    :root[data-barre="reduite"] .pied-barre button,
+    :root[data-barre="reduite"] .pied-barre .interrupteur { justify-content: center; padding-inline: 0; }
+    :root[data-barre="reduite"] .navigation .espace { height: 8px; border-bottom: 1px solid var(--grille); margin-bottom: 8px; }
+    :root[data-barre="reduite"] .compteur {
+      position: absolute; top: 2px; right: 4px; margin: 0; height: 16px; min-width: 16px; padding: 0 4px; font-size: 10px;
+    }
+    :root[data-barre="reduite"] .interrupteur .icone { display: none; }
+    :root[data-barre="reduite"] .glissiere { margin-left: 0; }
+    :root[data-barre="reduite"] #reduire .icone { transform: rotate(180deg); }
+  }
+
+  /* Mobile : la barre devient un tiroir */
+  @media (max-width: 900px) {
+    .appli { grid-template-columns: minmax(0, 1fr); }
+    .barre-laterale {
+      position: fixed; inset: 0 auto 0 0; width: 280px; z-index: 30;
+      transform: translateX(-100%); visibility: hidden;
+      transition: transform .2s ease, visibility 0s linear .2s; box-shadow: 0 0 40px rgba(0, 0, 0, .25);
+    }
+    .appli.menu-ouvert .barre-laterale { transform: none; visibility: visible; transition: transform .2s ease; }
+    .voile {
+      display: block; position: fixed; inset: 0; z-index: 20; background: rgba(0, 0, 0, .45);
+      opacity: 0; pointer-events: none; transition: opacity .2s;
+    }
+    .appli.menu-ouvert .voile { opacity: 1; pointer-events: auto; }
+    .bouton-icone { display: inline-grid; }
+    #reduire { display: none !important; }
+    .barre-haut, .conteneur { padding-left: 16px; padding-right: 16px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; }
+  }
+
   section.panneau { display: none; }
   section.panneau.actif { display: block; }
 
@@ -155,37 +289,98 @@
 </style>
 </head>
 <body>
-<div class="conteneur">
-  <header class="entete">
-    <div>
-      <h1>Tableau de bord CodinGame</h1>
-      <div class="sous-titre" id="sous-titre">Chargement…</div>
+<div class="appli" id="appli">
+  <!-- ==================== Barre latérale ==================== -->
+  <aside class="barre-laterale" id="barre-laterale" aria-label="Menu principal">
+    <div class="marque">
+      <span class="logo" aria-hidden="true">DP</span>
+      <div class="masquable">
+        <div class="nom">Don't Panic</div>
+        <div class="petit">Tableau de bord CodinGame</div>
+      </div>
     </div>
-    <div class="commandes">
-      <label class="case"><input type="checkbox" id="auto"> Actualisation auto (60 s)</label>
-      <button id="recharger" type="button">Recharger</button>
-      <button id="theme" type="button" aria-label="Changer de thème">Thème</button>
+
+    <div class="contexte-carte masquable" id="contexte" aria-label="État du bot"></div>
+
+    <nav class="navigation" aria-label="Sections">
+      <div class="titre-groupe masquable">Suivi</div>
+      <a href="#/vue" data-cible="vue" title="Vue d'ensemble">
+        <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+        <span class="masquable">Vue d'ensemble</span>
+      </a>
+      <a href="#/combats" data-cible="combats" title="Combats">
+        <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="m13 19 6-6"/><path d="m16 16 4 4"/><path d="m19 21 2-2"/><path d="M14.5 6.5 18 3h3v3l-3.5 3.5"/><path d="m5 14 4 4"/><path d="m7 17-3 3"/><path d="m3 19 2 2"/></svg>
+        <span class="masquable">Combats</span>
+        <span class="compteur" id="n-combats"></span>
+      </a>
+      <a href="#/classement" data-cible="classement" title="Classement">
+        <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3"/><path d="M7 5H4v2a3 3 0 0 0 3 3"/></svg>
+        <span class="masquable">Classement</span>
+        <span class="compteur" id="n-classement"></span>
+      </a>
+      <div class="espace" aria-hidden="true"></div>
+      <div class="titre-groupe masquable">Avant soumission</div>
+      <a href="#/analyses" data-cible="analyses" title="Analyses avant soumission">
+        <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6"/><path d="M10 3v6.5L4.6 18.4A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.4-2.6L14 9.5V3"/><path d="M7.5 15h9"/></svg>
+        <span class="masquable">Analyses</span>
+        <span class="compteur" id="n-analyses"></span>
+      </a>
+      <a href="#/versions" data-cible="versions" title="Versions">
+        <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="5.5" r="2.5"/><circle cx="6" cy="18.5" r="2.5"/><circle cx="18" cy="7.5" r="2.5"/><path d="M6 8v8"/><path d="M18 10c0 4.5-6.5 3.5-10.3 6.6"/></svg>
+        <span class="masquable">Versions</span>
+        <span class="compteur" id="n-versions"></span>
+      </a>
+    </nav>
+
+    <div class="pied-barre">
+      <label class="interrupteur" title="Actualisation automatique toutes les 60 s">
+        <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
+        <span class="masquable">Actualisation auto</span>
+        <input type="checkbox" id="auto" role="switch" aria-label="Actualisation automatique toutes les 60 secondes">
+        <span class="glissiere" aria-hidden="true"></span>
+      </label>
+      <button id="recharger" type="button" title="Recharger les données" aria-label="Recharger les données">
+        <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4L21 8"/><path d="M21 3v5h-5"/></svg>
+        <span class="masquable">Recharger</span>
+      </button>
+      <button id="theme" type="button">
+        <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg>
+        <span class="masquable" id="theme-texte">Thème sombre</span>
+      </button>
+      <button id="reduire" type="button" aria-controls="barre-laterale">
+        <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="m11 17-5-5 5-5"/><path d="m18 17-5-5 5-5"/></svg>
+        <span class="masquable" id="reduire-texte">Réduire le menu</span>
+      </button>
+      <div class="maj masquable" id="maj">Données : –</div>
     </div>
-  </header>
+  </aside>
+  <div class="voile" id="voile" aria-hidden="true"></div>
 
-  <div id="zone-erreurs"></div>
+  <!-- ==================== Contenu ==================== -->
+  <div class="principal">
+    <header class="barre-haut">
+      <button id="menu" class="bouton-icone" type="button" aria-label="Ouvrir le menu" aria-controls="barre-laterale" aria-expanded="false">
+        <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
+      <div>
+        <h1 id="titre-section">Vue d'ensemble</h1>
+        <div class="sous-titre" id="sous-titre">Chargement…</div>
+      </div>
+    </header>
 
-  <nav class="onglets" role="tablist" aria-label="Sections">
-    <button role="tab" data-cible="vue" aria-selected="true">Vue d'ensemble</button>
-    <button role="tab" data-cible="combats" aria-selected="false">Combats</button>
-    <button role="tab" data-cible="classement" aria-selected="false">Classement</button>
-    <button role="tab" data-cible="analyses" aria-selected="false">Analyses avant soumission</button>
-    <button role="tab" data-cible="versions" aria-selected="false">Versions</button>
-  </nav>
+    <main class="conteneur">
+      <div id="zone-erreurs"></div>
 
-  <section class="panneau actif" id="vue" role="tabpanel"></section>
-  <section class="panneau" id="combats" role="tabpanel"></section>
-  <section class="panneau" id="classement" role="tabpanel"></section>
-  <section class="panneau" id="analyses" role="tabpanel"></section>
-  <section class="panneau" id="versions" role="tabpanel"></section>
+      <section class="panneau actif" id="vue" aria-labelledby="titre-section"></section>
+      <section class="panneau" id="combats" aria-labelledby="titre-section"></section>
+      <section class="panneau" id="classement" aria-labelledby="titre-section"></section>
+      <section class="panneau" id="analyses" aria-labelledby="titre-section"></section>
+      <section class="panneau" id="versions" aria-labelledby="titre-section"></section>
 
-  <p class="pied">Données générées par <code>python3 outils/tableau.py</code> (votre jeton reste sur cette machine).
-    Pour suivre en direct : <code>python3 outils/tableau.py --suivre 60</code> et cochez « Actualisation auto ».</p>
+      <p class="pied">Données générées par <code>python3 outils/tableau.py</code> (votre jeton reste sur cette machine).
+        Pour suivre en direct : <code>python3 outils/tableau.py --suivre 60</code> et activez « Actualisation auto ».</p>
+    </main>
+  </div>
 </div>
 
 <script src="donnees.js"></script>
@@ -273,9 +468,12 @@ function graphiqueCourbes({ points, series, reperes, hauteur = 280 }) {
     s.appendChild(svg("text", { x: X(t), y: H - 8, "text-anchor": i === 0 ? "start" : i === nbX - 1 ? "end" : "middle" },
       new Date(t).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })));
   }
+  let xPrec = -Infinity, rangee = 0;
   (reperes || []).forEach(r => {
+    rangee = X(r.t) - xPrec < 70 ? rangee + 1 : 0;   // trop près du précédent : une ligne plus bas
+    xPrec = X(r.t);
     s.appendChild(svg("line", { class: "repere", x1: X(r.t), x2: X(r.t), y1: m.h, y2: H - m.b }));
-    s.appendChild(svg("text", { x: X(r.t) + 4, y: m.h + 10 }, r.texte));
+    s.appendChild(svg("text", { x: X(r.t) + 4, y: m.h + 10 + rangee * 14 }, r.texte));
   });
   series.forEach(se => {
     // Une coupure dans la ligne à chaque changement de ligue (les scores repartent).
@@ -337,11 +535,78 @@ function graphiqueCourbes({ points, series, reperes, hauteur = 280 }) {
 /* ====================== Rendu des sections ====================== */
 const D = window.DONNEES;
 
+/* Ligues : nom en français + pastille (toujours accompagnée du nom). */
+const LIGUES = {
+  wood: ["Bois", "#8b5a2b"], bronze: ["Bronze", "#b0743c"], silver: ["Argent", "#9aa4ad"],
+  gold: ["Or", "#d4a106"], legend: ["Légende", "#7d3cc8"],
+};
+function ligueFr(nom) {
+  if (!nom) return ["–", null];
+  const [base, ...reste] = String(nom).split(" ");
+  const l = LIGUES[base.toLowerCase()];
+  return l ? [[l[0], ...reste].join(" "), l[1]] : [nom, null];
+}
+function puceLigue(nom) {
+  const [texte, couleur] = ligueFr(nom);
+  return el("span", { class: "ligue-puce" },
+    el("i", { "aria-hidden": "true", style: couleur ? `background:${couleur}` : null }), texte);
+}
+
+function minutesAvantPromotion() {
+  const p = (D && D.progres) || {};
+  if (p.next_promotion_in_seconds == null || !D.genere_le) return null;
+  const echeance = new Date(D.genere_le).getTime() + p.next_promotion_in_seconds * 1000;
+  return Math.max(0, Math.round((echeance - Date.now()) / 60000));
+}
+function texteDuree(min) {
+  if (min == null) return null;
+  if (min < 1) return "imminente";
+  const h = Math.floor(min / 60), m = min % 60;
+  return h ? `dans ${h}\u00a0h\u00a0${String(m).padStart(2, "0")}` : `dans ${m}\u00a0min`;
+}
+
+function rendreBarreLaterale() {
+  const ctx = document.getElementById("contexte");
+  if (!D) {
+    ctx.replaceChildren(el("div", { class: "note" }, "Aucune donnée : lancez python3 outils/tableau.py"));
+    return;
+  }
+  const p = D.progres || {}, boss = p.league_boss || {};
+  const c = D.cible || "";
+  const [genre, nom] = c.startsWith("challenges/") ? ["Compétition", c.slice(11)]
+    : c.startsWith("puzzles/") ? ["Entraînement", c.slice(8)] : ["Cible", c];
+  const ecart = (p.score != null && boss.score != null) ? p.score - boss.score : null;
+  const ligne = (lbl, val) => el("div", { class: "ligne-ctx" }, el("span", { class: "lbl" }, lbl), el("span", { class: "val" }, val));
+  const promo = texteDuree(minutesAvantPromotion());
+
+  ctx.replaceChildren(
+    el("div", { class: "cible-ctx", title: `${genre} : ${nom}` }, `${genre} · ${nom}`),
+    ligne("Joueur", D.pseudo || "–"),
+    ligne("Ligue", puceLigue(p.league)),
+    ligne("Place", p.league_rank ? `${rangTexte(p.league_rank)} / ${fmt(p.league_total, 0)}` : "–"),
+    ligne("Score", fmt(p.score)),
+    ecart == null ? null : ligne("Écart au boss", `${ecart >= 0 ? "+" : ""}${fmt(ecart)}`),
+    p.eligible_for_promotion ? badge("ok", "✓", "Promotion possible")
+      : ecart != null && ecart < 0 ? badge("attention", "!", "Sous le boss")
+      : p.in_progress ? badge("neutre", "…", `Matchs en cours ${fmt(p.percentage, 0)} %`)
+      : badge("neutre", "…", "En attente"),
+    promo ? el("div", { class: "note" }, `Prochaine vague de promotion ${promo}`) : null);
+
+  const { faits, d } = bilanCombats();
+  const compteur = (id, texte, titre) => {
+    const n = document.getElementById(id);
+    n.textContent = texte;
+    if (titre) n.setAttribute("title", titre);
+  };
+  compteur("n-combats", d ? String(d) : "", d ? `${d} défaites sur ${faits.length} combats` : "");
+  compteur("n-classement", p.league_rank ? `#${p.league_rank}` : "", "Votre place dans la ligue");
+  compteur("n-analyses", (D.comparaisons || []).length ? String(D.comparaisons.length) : "", "Comparaisons enregistrées");
+  compteur("n-versions", (D.versions || []).length ? String(D.versions.length) : "", "Versions enregistrées");
+  document.getElementById("maj").textContent = `Données de ${fmtHeure(D.genere_le)}`;
+}
+
 function rendreEntete() {
   if (!D) return;
-  const c = D.cible || "";
-  document.getElementById("sous-titre").textContent =
-    `${D.pseudo || "?"} · ${c.replace("challenges/", "compétition ").replace("puzzles/", "entraînement ")} · mis à jour à ${fmtHeure(D.genere_le)}`;
   const erreurs = Object.entries(D.erreurs || {});
   if (erreurs.length) {
     document.getElementById("zone-erreurs").appendChild(el("div", { class: "carte erreurs" },
@@ -366,13 +631,13 @@ function rendreVue() {
   const heros = carte("Place dans la ligue", null,
     el("div", { class: "heros" },
       el("span", { class: "chiffre" }, rangTexte(p.league_rank)),
-      el("span", { class: "contexte" }, `sur ${fmt(p.league_total, 0)} · ligue ${p.league || "–"} · ${fmt(p.rank, 0)}ᵉ au général sur ${fmt(p.total, 0)}`)),
+      el("span", { class: "contexte" }, `sur ${fmt(p.league_total, 0)} · ligue ${ligueFr(p.league)[0]} · ${fmt(p.rank, 0)}ᵉ au général sur ${fmt(p.total, 0)}`)),
     el("div", { style: "margin-top:10px" },
       p.eligible_for_promotion ? badge("ok", "✓", "Promotion possible")
         : ecart != null && ecart < 0 ? badge("attention", "!", "Sous le score du boss")
         : badge("neutre", "…", "En attente de promotion"),
-      p.next_promotion_in_seconds != null ? el("span", { class: "aide", style: "margin-left:10px" },
-        `prochain passage de promotion dans ${Math.round(p.next_promotion_in_seconds / 60)} min`) : null));
+      minutesAvantPromotion() != null ? el("span", { class: "aide", style: "margin-left:10px" },
+        `prochaine vague de promotion ${texteDuree(minutesAvantPromotion())}`) : null));
 
   const jauge = el("div", { class: "jauge" }, el("span", { style: `width:${Math.min(100, p.percentage || 0)}%` }));
   const tuiles = el("div", { class: "grille-tuiles" },
@@ -381,7 +646,7 @@ function rendreVue() {
     (() => { const t = tuile("Matchs de classement", `${fmt(p.percentage, 0)} %`, p.in_progress ? "en cours" : "terminés"); t.appendChild(jauge); return t; })(),
     tuile("Bilan des combats", `${v} V · ${d} D`, faits.length ? `${fmt(100 * v / faits.length, 0)} % de victoires sur ${faits.length}` : "aucun combat"));
 
-  const hist = (D.historique || []).map(h => ({ ...h, t: new Date(h.date).getTime() })).sort((a, b) => a.t - b.t);
+  const hist = (D.historique || []).map(h => ({ ...h, ligue: h.ligue ? ligueFr(h.ligue)[0] : h.ligue, t: new Date(h.date).getTime() })).sort((a, b) => a.t - b.t);
   const reperes = [];
   hist.forEach((h, i) => { if (i && h.ligue !== hist[i - 1].ligue) reperes.push({ t: h.t, texte: h.ligue }); });
   const series = [
@@ -459,14 +724,14 @@ function rendreClassement() {
     { titre: "Rang", cle: "rank", nombre: true },
     { titre: "Joueur", rendu: r => r.nickname + (r.me ? "  ← vous" : "") },
     { titre: "Score", cle: "score", nombre: true },
-    { titre: "Ligue", rendu: r => r.league || "–" },
+    { titre: "Ligue", rendu: r => ligueFr(r.league)[0] },
     { titre: "Pays", rendu: r => r.country || "–" },
     { titre: "Langage", rendu: r => r.language || "–" },
   ];
   const estMoi = r => r.me;
   zone.replaceChildren(
     el("div", { class: "colonnes" },
-      carte(`Haut de votre ligue (${(D.progres || {}).league || "–"})`, "Le boss n'apparaît pas dans ce classement.", tableau(cols, c.ligue || [], estMoi)),
+      carte(`Haut de votre ligue (${ligueFr((D.progres || {}).league)[0]})`, "Le boss n'apparaît pas dans ce classement.", tableau(cols, c.ligue || [], estMoi)),
       carte("Autour de vous", "Toute équipe d'une ligue supérieure est classée devant, quel que soit son score.", tableau(cols, c.autour || [], estMoi))),
     el("div", { style: "height:16px" }),
     carte(`Votre pays${c.code_pays ? ` (${c.code_pays})` : ""}`, "Aux qualifications ODC, seule la 1ʳᵉ équipe du pays se qualifie.", tableau(cols, c.pays || [], estMoi)));
@@ -561,26 +826,91 @@ function rendreVersions() {
     ], [...(D.versions || [])].reverse())));
 }
 
-/* ====================== Onglets, thème, actualisation ====================== */
+/* ====================== Navigation, thème, actualisation ====================== */
+const SECTIONS = {
+  vue: ["Vue d'ensemble", "Votre place, votre score et la course au boss"],
+  combats: ["Combats", "Les défaites à revoir et le bilan par adversaire"],
+  classement: ["Classement", "Haut de votre ligue, vos voisins et votre pays"],
+  analyses: ["Analyses avant soumission", "Comparaisons de versions et vérifications locales"],
+  versions: ["Versions", "Historique des bots enregistrés avec sauver.py"],
+};
+
 function initInterface() {
-  const onglets = [...document.querySelectorAll("nav.onglets button")];
+  const racine = document.documentElement;
+  const appli = document.getElementById("appli");
+  const liens = [...document.querySelectorAll(".navigation a[data-cible]")];
+  const menu = document.getElementById("menu");
+  const mobile = matchMedia("(max-width: 900px)");
+
+  /* --- Sections (adresse #/vue, #/combats… : le rechargement garde la page) --- */
   function activer(id) {
-    onglets.forEach(b => b.setAttribute("aria-selected", String(b.dataset.cible === id)));
+    if (!SECTIONS[id]) id = "vue";
+    liens.forEach(a => a.dataset.cible === id ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
     document.querySelectorAll("section.panneau").forEach(s => s.classList.toggle("actif", s.id === id));
+    document.getElementById("titre-section").textContent = SECTIONS[id][0];
+    document.getElementById("sous-titre").textContent = SECTIONS[id][1];
+    document.title = `${SECTIONS[id][0]} · Tableau de bord CodinGame`;
     localStorage.setItem("cg-onglet", id);
   }
-  onglets.forEach(b => b.addEventListener("click", () => activer(b.dataset.cible)));
-  activer(localStorage.getItem("cg-onglet") || "vue");
+  const lireAdresse = () => location.hash.replace(/^#\/?/, "");
+  const depart = lireAdresse() || localStorage.getItem("cg-onglet") || "vue";
+  history.replaceState(null, "", `#/${SECTIONS[depart] ? depart : "vue"}`);
+  activer(depart);
+  addEventListener("hashchange", () => { activer(lireAdresse()); scrollTo(0, 0); });
 
-  const racine = document.documentElement;
-  const theme = localStorage.getItem("cg-theme");
-  if (theme) racine.dataset.theme = theme;
-  document.getElementById("theme").addEventListener("click", () => {
-    const sombre = racine.dataset.theme ? racine.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
-    racine.dataset.theme = sombre ? "light" : "dark";
-    localStorage.setItem("cg-theme", racine.dataset.theme);
+  /* --- Tiroir (mobile) --- */
+  const estOuvert = () => appli.classList.contains("menu-ouvert");
+  function ouvrir() {
+    appli.classList.add("menu-ouvert");
+    menu.setAttribute("aria-expanded", "true");
+    (liens.find(a => a.hasAttribute("aria-current")) || liens[0]).focus();
+  }
+  function fermer(rendreFocus) {
+    if (!estOuvert()) return;
+    appli.classList.remove("menu-ouvert");
+    menu.setAttribute("aria-expanded", "false");
+    if (rendreFocus) menu.focus();
+  }
+  menu.addEventListener("click", () => estOuvert() ? fermer(true) : ouvrir());
+  document.getElementById("voile").addEventListener("click", () => fermer(true));
+  liens.forEach(a => a.addEventListener("click", () => fermer(false)));
+  addEventListener("keydown", e => { if (e.key === "Escape" && estOuvert()) fermer(true); });
+  mobile.addEventListener("change", () => fermer(false));
+
+  /* --- Barre réduite (ordinateur) --- */
+  const reduire = document.getElementById("reduire");
+  function appliquerBarre(reduite) {
+    if (reduite) racine.dataset.barre = "reduite"; else delete racine.dataset.barre;
+    const texte = reduite ? "Agrandir le menu" : "Réduire le menu";
+    document.getElementById("reduire-texte").textContent = texte;
+    reduire.setAttribute("aria-label", texte);
+    reduire.setAttribute("title", texte);
+    reduire.setAttribute("aria-expanded", String(!reduite));
+  }
+  appliquerBarre(racine.dataset.barre === "reduite");
+  reduire.addEventListener("click", () => {
+    const reduite = racine.dataset.barre !== "reduite";
+    appliquerBarre(reduite);
+    localStorage.setItem("cg-barre", reduite ? "reduite" : "");
   });
 
+  /* --- Thème --- */
+  const theme = document.getElementById("theme");
+  const estSombre = () => racine.dataset.theme ? racine.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  function majTheme() {
+    const texte = estSombre() ? "Thème clair" : "Thème sombre";
+    document.getElementById("theme-texte").textContent = texte;
+    theme.setAttribute("aria-label", `Passer au ${texte.toLowerCase()}`);
+    theme.setAttribute("title", `Passer au ${texte.toLowerCase()}`);
+  }
+  majTheme();
+  theme.addEventListener("click", () => {
+    racine.dataset.theme = estSombre() ? "light" : "dark";
+    localStorage.setItem("cg-theme", racine.dataset.theme);
+    majTheme();
+  });
+
+  /* --- Actualisation --- */
   const auto = document.getElementById("auto");
   auto.checked = localStorage.getItem("cg-auto") === "1";
   let minuterie = null;
@@ -591,10 +921,15 @@ function initInterface() {
 }
 
 initInterface();
+rendreBarreLaterale();
 if (!D) {
-  document.getElementById("sous-titre").textContent = "Aucune donnée : lancez d'abord  python3 outils/tableau.py";
+  document.getElementById("zone-erreurs").appendChild(el("div", { class: "carte erreurs" },
+    el("h2", {}, "Aucune donnée"),
+    el("p", { class: "aide", style: "margin:0" }, "Lancez d'abord : python3 outils/tableau.py")));
 } else {
   rendreEntete(); rendreVue(); rendreCombats(); rendreClassement(); rendreAnalyses(); rendreVersions();
+  // Le compte à rebours de promotion avance même sans rechargement.
+  setInterval(rendreBarreLaterale, 30000);
 }
 </script>
 </body>
