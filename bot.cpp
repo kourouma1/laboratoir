@@ -47,7 +47,7 @@ constexpr bool ECHO_ENTREES = false;   // true : recopie chaque ligne lue sur st
 
 // Temps limites en millisecondes : les lire dans l'énoncé et garder une GROSSE MARGE (~50 %).
 // Vu à l'entraînement (limite 100 ms) : timeouts avec 80 ms PUIS avec 65 ms (à-coup serveur de 50 ms).
-constexpr double TEMPS_PREMIER_TOUR_MS = 900.0;   // ex. limite 1000 ms au 1er tour
+constexpr double TEMPS_PREMIER_TOUR_MS = 500.0;   // ex. limite 1000 ms au 1er tour (la moitié)
 constexpr double TEMPS_TOUR_MS = 25.0;            // ex. limite 50 ms par tour
 
 enum class Strategie { GLOUTON, BEAM };
