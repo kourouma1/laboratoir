@@ -116,10 +116,12 @@ Etat lireTour(int numero) {
 
     Etat e;
     e.joueur = PARTIE.moi;
-    for (int i = 0; i < N; ++i) {                          // 1re ligne = rangée du bas
+    // ATTENTION : malgré l'énoncé, la 1re ligne reçue est la rangée du HAUT (« 7 »).
+    // Vérifié sur une vraie partie : le pion de la dernière ligne, colonne g, est joué « g1 ».
+    for (int i = 0; i < N; ++i) {
         string ligne = (i == 0) ? premiere : lireLigne();
         if (static_cast<int>(ligne.size()) < N) throw runtime_error("ligne de plateau trop courte : " + ligne);
-        for (int x = 0; x < N; ++x) e.plateau[idx(x, i)] = ligne[x];
+        for (int x = 0; x < N; ++x) e.plateau[idx(x, N - 1 - i)] = ligne[x];
     }
     string dernier = lireLigne();
     (void)dernier;
@@ -271,10 +273,18 @@ Action decider(const Etat& etat) {
     vector<Action> racine;
     for (const string& t : ACTIONS_ARBITRE) { Action a; if (lireAction(t, a)) racine.push_back(a); }
 
-    // Contrôle de la simulation : nos coups légaux doivent être exactement ceux de l'arbitre.
+    // Contrôle de la simulation : nos coups légaux doivent être EXACTEMENT ceux de l'arbitre
+    // (comparer les textes, pas seulement le nombre : un plateau retourné a le même nombre de coups).
     vector<Action> nous;
     actionsLegales(etat, etat.joueur, nous);
-    if (nous.size() != racine.size()) DBG("  ECART coups légaux : nous " << nous.size() << " / arbitre " << racine.size());
+    vector<string> a_nous, a_arbitre(ACTIONS_ARBITRE);
+    for (const Action& x : nous) a_nous.push_back(formater(x));
+    sort(a_nous.begin(), a_nous.end());
+    sort(a_arbitre.begin(), a_arbitre.end());
+    if (a_nous != a_arbitre)
+        DBG("  ECART coups légaux : nous " << a_nous.size() << " / arbitre " << a_arbitre.size()
+            << (a_nous.empty() ? "" : " (ex. nous : " + a_nous[0] + ")")
+            << (a_arbitre.empty() ? "" : " (ex. arbitre : " + a_arbitre[0] + ")"));
 
     if (racine.empty()) return Action{};
     trier(etat, racine);
