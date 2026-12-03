@@ -283,6 +283,10 @@ def collecter():
         classements["code_pays"] = pays
         if err:
             erreurs["classement_pays"] = err
+        if classements["pays"]:   # historique des rivaux du pays (qui monte, qui vient de soumettre)
+            cg.enregistrer("pays", {"cible": cible, "pays": pays, "equipes": [
+                {k: row.get(k) for k in ("nickname", "agent_id", "rank", "score", "league", "percentage", "me")}
+                for row in classements["pays"]]})
     donnees["classements"] = classements
 
     r, err = essayer(cg.requete, "GET", base + "/battles", params={"limit": 100})
@@ -291,6 +295,9 @@ def collecter():
         erreurs["combats"] = err
 
     donnees["historique"] = [h for h in lire_jsonl("progres") if h.get("cible") == cible]
+    limite = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=3)
+    recent = lambda h: h.get("date") and datetime.datetime.fromisoformat(h["date"]) >= limite
+    donnees["rivaux_historique"] = [h for h in lire_jsonl("pays") if h.get("cible") == cible and recent(h)]
     donnees["comparaisons"] = lire_jsonl("comparaisons")
     donnees["tests"] = lire_jsonl("tests")[-30:]
     jeux = dossiers_jeux()

@@ -637,6 +637,10 @@ function rendreBarreLaterale() {
     ligne("Ligue", puceLigue(p.league)),
     ligne("Place", p.league_rank ? `${rangTexte(p.league_rank)} / ${fmt(p.league_total, 0)}` : "–"),
     (() => { const cn = courseNationale(); return cn ? ligne(`Pays${cn.pays ? ` (${cn.pays})` : ""}`, `${rangTexte(cn.rang)} / ${cn.total}`) : null; })(),
+    (() => {
+      const m = rivauxDuPays().filter(r => !r.me && r.enPlacement);
+      return m.length ? el("div", { class: "note", style: "color:var(--texte)" }, `! ${m.map(r => r.nickname).join(", ")} : nouvelle version en placement`) : null;
+    })(),
     ligne("Score", fmt(p.score)),
     ecart == null ? null : ligne("Écart au boss", `${ecart >= 0 ? "+" : ""}${fmt(ecart)}`),
     legende ? badge("ok", "★", "Ligue maximale")
@@ -689,6 +693,53 @@ function courseNationale() {
   return { rang: i + 1, total: pays.length, pays: c.code_pays, moi, premier, suivant, devant,
     avance: suivant ? (memeLigue(moi, suivant) ? moi.score - suivant.score : "ligue") : null,
     retard: i > 0 ? (memeLigue(moi, premier) ? premier.score - moi.score : "ligue") : null };
+}
+
+/* Rivaux du pays : évolution sur ~15 min et nouvelles soumissions (matchs < 100 %). */
+function rivauxDuPays() {
+  const actuels = (D.classements || {}).pays || [];
+  if (!actuels.length) return [];
+  const hist = (D.rivaux_historique || []).map(h => ({ ...h, t: new Date(h.date).getTime() })).sort((a, b) => a.t - b.t);
+  const cible = new Date(D.genere_le).getTime() - 15 * 60000;
+  const avant = [...hist].reverse().find(h => h.t <= cible) || hist[0];
+  const ancien = new Map(((avant || {}).equipes || []).map(e => [e.agent_id || e.nickname, e]));
+  return actuels.map((r, i) => {
+    const a = ancien.get(r.agent_id || r.nickname);
+    return { ...r, place: i + 1,
+      dScore: a && a.score != null && r.score != null && a.league === r.league ? r.score - a.score : null,
+      dPlace: a ? (actuels.findIndex(x => (x.agent_id || x.nickname) === (a.agent_id || a.nickname)) + 1) : null,
+      placeAvant: a ? ((avant.equipes || []).findIndex(x => (x.agent_id || x.nickname) === (a.agent_id || a.nickname)) + 1) : null,
+      minutes: avant ? Math.round((new Date(D.genere_le).getTime() - avant.t) / 60000) : null,
+      enPlacement: r.percentage != null && r.percentage < 100 };
+  });
+}
+
+function carteRivaux() {
+  const rivaux = rivauxDuPays();
+  if (!rivaux.length) return null;
+  const menaces = rivaux.filter(r => !r.me && r.enPlacement);
+  const commande = r => `python3 outils/cg.py serie 10 --adv ${r.agent_id}`;
+  return carte(`Rivaux du pays${(D.classements || {}).code_pays ? ` (${D.classements.code_pays})` : ""}`,
+    "Une équipe dont les matchs ne sont pas à 100 % vient de soumettre : son score n'est pas stable et peut encore beaucoup monter.",
+    menaces.length ? el("div", { class: "decision", style: "margin:0 0 12px" },
+      badge("attention", "!", "À surveiller"),
+      el("p", {}, `${menaces.map(r => r.nickname).join(", ")} joue${menaces.length > 1 ? "nt" : ""} ses matchs de placement : `
+        + "une nouvelle version vient d'être soumise. Mesurez-vous à elle en match direct (commande dans le tableau).")) : null,
+    tableau([
+      { titre: "Pays", rendu: r => rangTexte(r.place), nombre: true },
+      { titre: "Équipe", rendu: r => r.nickname + (r.me ? "  ← vous" : "") },
+      { titre: "Ligue", rendu: r => ligueFr(r.league)[0] },
+      { titre: "Score", cle: "score", nombre: true },
+      { titre: "Évolution", rendu: r => {
+          if (r.minutes == null || r.minutes < 1) return el("span", { class: "petit-texte" }, "–");
+          const parts = [];
+          if (r.dScore != null && Math.abs(r.dScore) >= 0.01) parts.push(`${r.dScore > 0 ? "+" : ""}${fmt(r.dScore)} pts`);
+          if (r.placeAvant && r.placeAvant !== r.place) parts.push(r.place < r.placeAvant ? `▲ ${r.placeAvant - r.place} place(s)` : `▼ ${r.place - r.placeAvant} place(s)`);
+          return el("span", { class: r.dScore > 0.5 && !r.me ? "" : "petit-texte" }, parts.length ? `${parts.join(" · ")} en ${r.minutes} min` : `stable (${r.minutes} min)`);
+        } },
+      { titre: "Matchs", rendu: r => r.enPlacement ? badge("attention", "!", `${r.percentage} % : nouvelle version`) : el("span", { class: "petit-texte" }, `${r.percentage ?? "–"} %`) },
+      { titre: "Match direct", rendu: r => r.me || !r.agent_id ? "" : el("code", {}, commande(r)) },
+    ], rivaux.slice(0, 8), r => r.me));
 }
 
 function rendreVue() {
@@ -759,7 +810,7 @@ function rendreVue() {
           ? "En tête : ne prenez plus de risque inutile. Ne soumettez qu'une version PROUVÉE plus forte, et jamais près de la fin."
           : "Derrière : il faut une version nettement plus forte, soumise TÔT pour qu'elle ait le temps de jouer ses matchs."));
   }
-  zone.replaceChildren(...[course, heros, tuiles, graph].filter(Boolean));
+  zone.replaceChildren(...[course, carteRivaux(), heros, tuiles, graph].filter(Boolean));
 }
 
 function rendreCombats() {
