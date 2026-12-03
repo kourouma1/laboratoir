@@ -128,6 +128,28 @@ d'ensemble (place, score contre boss, courbe), combats (défaites + replays), cl
 autour de nous, **pays**), analyses avant soumission (comparer + tester.py), versions.
 Tout reste local : le jeton ne quitte pas la machine.
 
+## La dernière heure (ne pas se faire dépasser au dernier moment)
+
+L'an dernier, l'équipe était 1re jusqu'à 30 min de la fin, puis une équipe l'a dépassée. Ce qui se passe
+en général : une équipe soumet une version forte TARD ; ses matchs de placement la font monter
+pendant les dernières minutes, puis le recalcul après la clôture confirme. On ne peut pas l'empêcher,
+mais on peut le VOIR venir et être prêt.
+
+1. **Surveiller** le tableau de bord, carte « Rivaux du pays » : un rival avec des matchs sous 100 %
+   vient de soumettre (alerte « ! » aussi dans la barre latérale). Son score n'est pas stable.
+2. **Mesurer au lieu de deviner** : `python3 outils/cg.py serie 10 --adv <agent_id du rival>`
+   (commande prête dans le tableau). Sous 50 % de victoires contre lui, l'avance au classement
+   est fragile : il passera devant quand ses matchs seront joués.
+3. **Avoir toujours une version de réserve prouvée plus forte** (arène + comparer), prête à
+   soumettre, dès 2h avant la fin. Une version soumise à H-1h a le temps de jouer ses ~100 matchs ;
+   à H-30 min, non (et `soumettre` exige alors `OUI GEL`).
+4. **Décider à H-1h, pas à H-10 min** :
+   - 1er avec une marge ET plus de 50 % contre chaque rival en match direct : ne plus toucher.
+   - 1er de justesse, ou sous 50 % contre un rival : soumettre la version de réserve maintenant.
+   - Derrière : soumettre la meilleure version prouvée maintenant ; après, il est trop tard.
+5. Ne pas paniquer pendant le placement d'un rival : son score monte et descend. Ce qui compte,
+   c'est le match direct et le score final après recalcul.
+
 ## Protocole de soumission (à suivre à chaque fois)
 
 0. **Arène locale d'abord** (gratuit, rapide) : `python3 outils/arene.py bot.cpp versions/MEILLEURE.cpp -n 40`.
