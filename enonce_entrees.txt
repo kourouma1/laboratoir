@@ -1,0 +1,10 @@
+read planetCount:int edgeCount:int
+loop edgeCount read planetA:int planetB:int
+gameloop
+loop planetCount read myUnits:int myTolerance:int otherUnits:int otherTolerance:int canAssign:int
+write 0
+0
+0
+0
+0
+NONE

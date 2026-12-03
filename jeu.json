@@ -1,7 +1,9 @@
 {
-  "limite_tour_ms": null,
-  "limite_premier_tour_ms": null,
-  "joueurs_min": null,
-  "joueurs_max": null,
-  "note": "Rempli le jour J par outils/jour_j.py (à vérifier dans l'énoncé). Utilisé par tester.py et cg.py soumettre."
+  "limite_tour_ms": 50.0,
+  "limite_premier_tour_ms": 1000.0,
+  "joueurs_min": 2,
+  "joueurs_max": 2,
+  "note": "Rempli le jour J par outils/jour_j.py (à vérifier dans l'énoncé). Utilisé par tester.py et cg.py soumettre.",
+  "fixe_le": "2026-12-03T08:05:21+00:00",
+  "source": "énoncé (détection automatique)"
 }
