@@ -184,6 +184,8 @@ def fiches_jeu(dossier, tests, comparaisons, historique):
                 emp_autre = c.get("empreinte_nouveau")
             else:
                 continue
+            if (c.get("empreinte_nouveau") or 1) == (c.get("empreinte_reference") or 2):
+                continue                       # une version contre elle-même (vérification d'arbitre)
             if not emp_autre and autre and os.path.exists(os.path.join(RACINE, autre)):
                 with open(os.path.join(RACINE, autre), encoding="utf-8") as f:
                     emp_autre = empreinte_texte(f.read())

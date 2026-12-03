@@ -9,6 +9,7 @@ Crée entrainement/<jeu>/ avec :
   bot.cpp              copie du squelette (bot.cpp de la racine) à adapter
   enonce.md            énoncé de la ligue actuelle (API)
   enonce_entrees.txt   format exact des entrées (générateur de code de CodinGame)
+  arbitre.py           règles pour l'arène locale (modèle à remplir)
   tests/               entrées de test (remplies par : cg.py --puzzle <jeu> test --code ... --extraire)
   versions/            versions numérotées + JOURNAL.md (+ commit et étiquette git <jeu>-v001)
 """
@@ -38,6 +39,7 @@ def main():
 
     os.makedirs(os.path.join(dossier, "tests"), exist_ok=True)
     shutil.copy2(os.path.join(cg.RACINE, "bot.cpp"), os.path.join(dossier, "bot.cpp"))
+    shutil.copy2(os.path.join(cg.RACINE, "modeles", "arbitre_modele.py"), os.path.join(dossier, "arbitre.py"))
     with open(os.path.join(dossier, "enonce.md"), "w", encoding="utf-8") as f:
         f.write(r.get("statement") or "")
     try:
@@ -60,7 +62,8 @@ def main():
     print(f"  2. Adapter les sections 1, 4, 5, 6 de {rel}/bot.cpp")
     print(f"  3. python3 outils/tester.py --source {rel}/bot.cpp --limite <moitié de la limite>")
     print(f"  4. python3 outils/cg.py --puzzle {jeu} test --code {rel}/bot.cpp --extraire")
-    print(f"  5. python3 outils/cg.py --puzzle {jeu} soumettre \"v1\" --code {rel}/bot.cpp")
+    print(f"  5. Remplir {rel}/arbitre.py puis : python3 outils/arene.py {rel}/bot.cpp {rel}/versions/MEILLEURE.cpp -n 40")
+    print(f"  6. python3 outils/cg.py --puzzle {jeu} soumettre \"v1\" --code {rel}/bot.cpp")
 
 
 if __name__ == "__main__":

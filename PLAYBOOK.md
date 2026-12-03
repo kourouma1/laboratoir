@@ -12,6 +12,8 @@ bot/
 ├── outils/tester.py     ← à lancer AVANT chaque soumission (compile + détecteurs d'erreurs + chrono)
 ├── outils/sauver.py     ← sauvegarde + journal des versions
 ├── outils/cg.py         ← client de l'API Agent CodinGame (tests, soumission, classement)
+├── outils/arene.py      ← ARÈNE LOCALE : duels entre versions, sans quota (règles dans arbitre.py)
+├── arbitre.py           ← règles du jeu pour l'arène locale (modèle à remplir le jour J)
 ├── build/               ← exécutables compilés par tester.py
 ├── logs/                ← journaux JSON des parties de test (créé par cg.py)
 └── versions/            ← copies datées, MEILLEURE.cpp, JOURNAL.md
@@ -34,7 +36,8 @@ Personne d'autre que le pilote ne soumet.
 |---|---|
 | H0 - 0h15 | Lire l'énoncé **à trois, en entier**. Noter : entrées, sorties, temps limites, conditions de victoire. Ouvrir le bouton Agent. |
 | 0h15 - 0h45 | Adapter les sections 4 (lecture) et 1 (temps limites) de `bot.cpp`. Stratégie `GLOUTON` avec une évaluation simple. **Soumettre vite** pour monter les premières ligues. |
-| 0h45 - 2h45 | Rendre `simuler()` fidèle aux règles, améliorer `evaluer()`. Passer en `BEAM` dès que la simulation est fiable. |
+| 0h45 - 1h30 | **Écrire `arbitre.py`** (une personne + le LLM, voir « Arène locale ») pendant que les autres rendent `simuler()` fidèle. |
+| 1h30 - 2h45 | Améliorer `evaluer()` ; chaque idée est jugée dans l'arène locale (40 paires en quelques minutes). Passer en `BEAM` dès que la simulation est fiable. |
 | 2h45 - 4h45 | Améliorations guidées par les replays. Une idée = une version = un test. |
 | 4h45 - 5h30 | Dernières améliorations **sûres** uniquement. |
 | **5h30 - 6h00** | **GEL.** La meilleure version stable est soumise et on n'y touche plus. Le recalcul final jugera la dernière soumission. |
@@ -108,6 +111,8 @@ Tout reste local : le jeton ne quitte pas la machine.
 
 ## Protocole de soumission (à suivre à chaque fois)
 
+0. **Arène locale d'abord** (gratuit, rapide) : `python3 outils/arene.py bot.cpp versions/MEILLEURE.cpp -n 40`.
+   On ne passe à l'étape 2 (quotas de l'API) que si l'arène dit « NOUVEAU MEILLEUR ».
 1. `python3 outils/cg.py test --extraire` sur quelques parties → des cas réels dans `tests/`.
 2. `python3 outils/cg.py comparer bot.cpp -n 10 --top 2` → la nouvelle version contre
    `versions/MEILLEURE.cpp`, sur les **mêmes parties** (même carte, même adversaire).
@@ -163,6 +168,25 @@ Nouveau jeu d'entraînement : `python3 outils/nouveau_jeu.py <pretty_id>` (dossi
    - regarder `beam: profondeur N` dans les logs : si N reste à 1, la recherche manque de temps.
 6. **Copier les bonnes idées des meilleurs** en regardant leurs replays : c'est autorisé.
    Échanger du code avec une autre équipe est **interdit**.
+
+## Arène locale : `outils/arene.py` (duels sans quota)
+
+L'API de CodinGame limite le nombre de parties ; l'arène locale non. Elle fait jouer deux versions
+sur les **mêmes parties** (même graine : même carte, même place) et donne le même verdict que
+`cg.py comparer`. Le résultat apparaît dans le tableau de bord (Analyses, Qualité des versions).
+
+**Seules les règles changent d'un jeu à l'autre : elles vont dans `arbitre.py`.**
+
+1. Remplir les 5 parties `>>> À ÉCRIRE <<<` de `arbitre.py` (modèle : `modeles/arbitre_modele.py`,
+   exemple complet et testé : `entrainement/tron/arbitre.py`). Prompt pour le LLM :
+   > Voici l'énoncé d'un jeu CodinGame et le modèle arbitre_modele.py. Écris arbitre.py :
+   > les entrées envoyées doivent avoir EXACTEMENT le format de l'énoncé, dans la perspective
+   > du joueur j ; tout le hasard passe par self.rng ; une action invalide élimine avec la cause
+   > « sortie invalide : … ». Voici aussi la simulation de mon bot.cpp (section 5) pour les règles.
+2. Vérifier : `python3 outils/arene.py bot.cpp bot.cpp -n 4` → parties complètes, 0 sortie invalide.
+3. Comparer : `python3 outils/arene.py bot.cpp versions/MEILLEURE.cpp -n 40` (`--joueurs 3` si le jeu le permet).
+4. **Confirmer avec le vrai arbitre** (`cg.py comparer`) avant de soumettre : l'arène n'est juste
+   que si `arbitre.py` l'est. Si l'arène et CodinGame ne sont pas d'accord, c'est `arbitre.py` qu'on corrige.
 
 ## Prompt type pour le LLM
 
