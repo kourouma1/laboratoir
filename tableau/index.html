@@ -286,6 +286,51 @@
   .fichiers code { color: var(--texte); background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }
   .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }
   .pied { color: var(--texte-2); font-size: 12px; margin-top: 24px; }
+
+  /* ---------- Qualité des versions ---------- */
+  .jauge.moyen > span { background: var(--attention); }
+  .entete-carte { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  .selecteur { display: inline-flex; gap: 2px; background: var(--surface-2); border-radius: 10px; padding: 3px; }
+  .selecteur button { border: none; background: none; padding: 5px 14px; border-radius: 8px; color: var(--texte-2); }
+  .selecteur button:hover { background: none; color: var(--texte); }
+  .selecteur button[aria-pressed="true"] { background: var(--surface); color: var(--texte); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+  .criteres { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+  .critere { border: 1px solid var(--bord); border-radius: 10px; padding: 12px 14px; display: grid; gap: 4px; align-content: start; }
+  .critere .num {
+    width: 24px; height: 24px; border-radius: 50%; background: var(--surface-2);
+    display: inline-grid; place-items: center; font-weight: 700; font-size: 12px;
+  }
+  .critere h3 { font-size: 14px; margin: 4px 0 0; }
+  .critere p { margin: 0; color: var(--texte-2); font-size: 13px; }
+  .critere .poids { font-size: 12px; font-weight: 600; margin-top: 4px; }
+  .critere .source { font-size: 12px; color: var(--texte-2); }
+  .choix-versions { display: flex; gap: 12px 20px; flex-wrap: wrap; align-items: end; margin-bottom: 14px; }
+  .choix-versions label { display: grid; gap: 4px; font-size: 13px; color: var(--texte-2); }
+  .choix-versions .titre-choix { display: inline-flex; align-items: center; gap: 6px; }
+  select {
+    font: inherit; color: var(--texte); background: var(--surface); border: 1px solid var(--bord);
+    border-radius: 8px; padding: 6px 10px; min-width: 260px; max-width: 100%;
+  }
+  .camp { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; color: #fff; font-size: 11px; font-weight: 700; flex: none; }
+  .camp.a, .badge.camp-a .pastille { background: var(--serie-1); }
+  .camp.b, .badge.camp-b .pastille { background: var(--serie-2); }
+  .decision { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 10px; background: var(--surface-2); margin-top: 14px; }
+  .decision .badge { flex: none; background: var(--surface); }
+  .decision p { margin: 0; }
+  .decision code, .commande { display: inline-block; margin-top: 6px; background: var(--surface); padding: 2px 6px; border-radius: 4px; font-size: 12px; word-break: break-all; }
+  .petit-texte { color: var(--texte-2); font-size: 12px; }
+  .liste-reglages { margin: 4px 0 0; padding: 0; list-style: none; font-size: 12px; color: var(--texte-2); }
+  .liste-reglages code { color: var(--texte); }
+  .fiches td, .comparateur td { vertical-align: top; }
+  .fiches .nom-version { font-weight: 600; }
+  .fiches .marques { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
+  .fiches .badge { font-size: 12px; padding: 1px 8px 1px 6px; }
+  .fiches button { font-size: 12px; padding: 3px 10px; }
+  .comparateur th.camp-col { white-space: nowrap; }
+  .duel { white-space: nowrap; }
+  #comparateur { scroll-margin-top: 90px; }
+  .fiches td:nth-child(3), .fiches td:nth-child(4), .fiches td:nth-child(6) > div > :first-child { white-space: nowrap; }
+  .fiches td:nth-child(6) { min-width: 130px; }
 </style>
 </head>
 <body>
@@ -324,6 +369,11 @@
         <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6"/><path d="M10 3v6.5L4.6 18.4A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.4-2.6L14 9.5V3"/><path d="M7.5 15h9"/></svg>
         <span class="masquable">Analyses</span>
         <span class="compteur" id="n-analyses"></span>
+      </a>
+      <a href="#/qualite" data-cible="qualite" title="Qualité des versions">
+        <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="6"/><path d="m9 14.2-1.5 7.3L12 19l4.5 2.5-1.5-7.3"/><path d="m10 9 1.5 1.5L14.5 7.5"/></svg>
+        <span class="masquable">Qualité des versions</span>
+        <span class="compteur" id="n-qualite"></span>
       </a>
       <a href="#/versions" data-cible="versions" title="Versions">
         <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="5.5" r="2.5"/><circle cx="6" cy="18.5" r="2.5"/><circle cx="18" cy="7.5" r="2.5"/><path d="M6 8v8"/><path d="M18 10c0 4.5-6.5 3.5-10.3 6.6"/></svg>
@@ -375,6 +425,7 @@
       <section class="panneau" id="combats" aria-labelledby="titre-section"></section>
       <section class="panneau" id="classement" aria-labelledby="titre-section"></section>
       <section class="panneau" id="analyses" aria-labelledby="titre-section"></section>
+      <section class="panneau" id="qualite" aria-labelledby="titre-section"></section>
       <section class="panneau" id="versions" aria-labelledby="titre-section"></section>
 
       <p class="pied">Données générées par <code>python3 outils/tableau.py</code> (votre jeton reste sur cette machine).
@@ -601,6 +652,9 @@ function rendreBarreLaterale() {
   compteur("n-combats", d ? String(d) : "", d ? `${d} défaites sur ${faits.length} combats` : "");
   compteur("n-classement", p.league_rank ? `#${p.league_rank}` : "", "Votre place dans la ligue");
   compteur("n-analyses", (D.comparaisons || []).length ? String(D.comparaisons.length) : "", "Comparaisons enregistrées");
+  const q = D.qualite || {};
+  const nbFiches = ((q.jeux || {})[q.jeu_courant] || []).length;
+  compteur("n-qualite", nbFiches ? String(nbFiches) : "", "Versions distinctes de ce jeu");
   compteur("n-versions", (D.versions || []).length ? String(D.versions.length) : "", "Versions enregistrées");
   document.getElementById("maj").textContent = `Données de ${fmtHeure(D.genere_le)}`;
 }
@@ -826,12 +880,292 @@ function rendreVersions() {
     ], [...(D.versions || [])].reverse())));
 }
 
+
+/* ====================== Qualité des versions ====================== */
+const CRITERES = [
+  { titre: "Fiable", regle: "Aucun plantage, aucun écart avec l'arbitre, aucun timeout.", source: "tester.py et duels", poids: "Éliminatoire" },
+  { titre: "Marge de temps", regle: "Pire tour à 60 % de la limite au plus : le serveur a des ralentissements.", source: "tester.py", poids: "Éliminatoire au-delà de 80 %" },
+  { titre: "Plus forte en duel", regle: "Gagne plus de paires que la référence sur les mêmes cartes, avec un risque de hasard sous 5 %.", source: "cg.py comparer", poids: "Décisif pour soumettre" },
+  { titre: "Résultat dans l'arène", regle: "Ligue atteinte et place une fois tous les matchs joués.", source: "suivi de la soumission", poids: "Confirmation après coup" },
+  { titre: "Profondeur de recherche", regle: "À algorithme égal, chercher plus loin dans le même temps.", source: "tester.py", poids: "Indice" },
+];
+const VERDICT_DUEL = {
+  meilleur: ["ok", "✓", "prouvée plus forte"],
+  moins_bon: ["critique", "✕", "prouvée plus faible"],
+  non_prouve: ["attention", "?", "différence non prouvée"],
+  aucune: ["neutre", "=", "joue pareil"],
+  incidents: ["critique", "!", "timeouts ou plantages"],
+  incidents_adversaire: ["ok", "✓", "l'autre a des timeouts"],
+};
+const ORDRE_LIGUE = ["wood3", "wood2", "wood1", "bronze", "silver", "gold", "legend"];
+const rangDeLigue = l => ORDRE_LIGUE.indexOf(String(l || "").replace(/\s+/g, "").toLowerCase());
+const cheminDe = f => f.chemins.find(c => c.endsWith("/" + f.nom)) || f.chemins[0];
+const nomCourt = n => String(n || "").replace(/\.cpp$/, "");
+const nomJeu = j => j === "competition" ? "Compétition" : j.charAt(0).toUpperCase() + j.slice(1);
+
+function etatFiabilite(f) {
+  const inc = (f.duels || []).reduce((s, d) => s + (d.incidents || 0), 0);
+  if (f.test && !f.test.ok) return "echec";
+  if (inc > 0) return "echec";
+  return f.test ? "ok" : null;
+}
+function badgeFiabilite(f) {
+  const e = etatFiabilite(f);
+  if (e === "ok") return badge("ok", "✓", "Fiable");
+  if (e === "echec") {
+    const pourquoi = f.test && !f.test.ok ? "Échec des tests" : "Timeouts en duel";
+    return badge("critique", "✕", pourquoi);
+  }
+  return badge("neutre", "–", "Non testée");
+}
+const ratioTemps = f => f.test && f.test.tours > 0 && f.test.pire_ms != null && f.test.limite_ms ? f.test.pire_ms / f.test.limite_ms : null;
+function renduMarge(f, compact) {
+  const r = ratioTemps(f);
+  if (r == null) return el("span", { class: "petit-texte" }, "non mesuré");
+  return el("div", {},
+    compact ? `${fmt(100 * r, 0)} % de la limite` : `${fmt(f.test.pire_ms, 1)} ms sur ${fmt(f.test.limite_ms, 0)} ms (${fmt(100 * r, 0)} %)`,
+    el("div", { class: `jauge ${r > 0.8 ? "alerte" : r > 0.6 ? "moyen" : ""}`, style: "width:120px", role: "img",
+      "aria-label": `${fmt(100 * r, 0)} % de la limite de temps` }, el("span", { style: `width:${Math.min(100, r * 100)}%` })),
+    !compact && f.test.moy_ms != null ? el("div", { class: "petit-texte" }, `moyenne ${fmt(f.test.moy_ms, 1)} ms par tour`) : null);
+}
+function renduProfondeur(f) {
+  const t = f.test;
+  if (!t || t.profondeur_moy == null) return el("span", { class: "petit-texte" }, "non mesurée");
+  return el("div", {}, `${fmt(t.profondeur_moy, 1)} en moyenne`, el("div", { class: "petit-texte" }, `minimum ${t.profondeur_min}`));
+}
+function renduArene(f) {
+  const a = f.arene;
+  if (!a) return el("span", { class: "petit-texte" }, "jamais soumise");
+  if (!a.ligue) return el("span", { class: "petit-texte" }, `soumission ${a.soumission} (pas de suivi)`);
+  return el("div", {}, puceLigue(a.ligue), ` · ${rangTexte(a.rang_ligue)} / ${fmt(a.total_ligue, 0)}`,
+    el("div", { class: "petit-texte" }, `score ${fmt(a.score)} · boss ${fmt(a.score_boss)}${a.pourcentage < 100 ? ` · ${a.pourcentage} % des matchs` : ""}`));
+}
+function renduDuels(f) {
+  if (!(f.duels || []).length) return el("span", { class: "petit-texte" }, "aucun duel");
+  return el("div", {}, f.duels.slice(-3).reverse().map(d => {
+    const [type, icone, texte] = VERDICT_DUEL[d.verdict] || ["neutre", "?", d.verdict];
+    return el("div", { class: "duel" }, badge(type, icone, texte), ` contre ${nomCourt(d.contre)}`,
+      el("div", { class: "petit-texte" }, `${d.gagne} gagnées · ${d.perdu} perdues · ${d.pareil} égales`));
+  }));
+}
+function texteReglage(r) {
+  if (r.avant == null) return [el("code", {}, r.nom), ` ajouté : ${r.apres}`];
+  if (r.apres == null) return [el("code", {}, r.nom), " retiré"];
+  return [el("code", {}, r.nom), ` : ${r.avant} → ${r.apres}`];
+}
+function renduChangements(f) {
+  if (!f.depuis) return el("span", { class: "petit-texte" }, "première version");
+  const d = f.depuis, regl = d.reglages || [];
+  return el("div", {},
+    el("div", {}, `+${d.ajouts} −${d.retraits} lignes`),
+    el("div", { class: "petit-texte" }, `depuis ${nomCourt(d.version)}`),
+    regl.length ? el("ul", { class: "liste-reglages" },
+      regl.slice(0, 4).map(r => el("li", {}, ...texteReglage(r))),
+      regl.length > 4 ? el("li", {}, `… et ${regl.length - 4} autres`) : null) : null);
+}
+function marquesFiche(f, enJeu) {
+  return el("div", { class: "marques" },
+    enJeu ? badge("ok", "●", "En jeu") : null,
+    f.meilleure ? badge("ok", "★", "Meilleure") : null,
+    f.marques.includes("SOUMIS") && !enJeu ? badge("neutre", "↑", "Soumise") : null,
+    f.bot_actuel ? badge("neutre", "✎", "bot.cpp actuel") : null);
+}
+
+/* Comparaison critère par critère : 1 = A meilleure, -1 = B, 0 = égalité, null = pas de mesure. */
+const CRITERES_COMPARES = [
+  { nom: "Fiabilité", aide: "tester.py sur ce code exact + timeouts en duel", rendu: badgeFiabilite,
+    cmp: (a, b) => { const x = etatFiabilite(a), y = etatFiabilite(b); return !x || !y ? null : x === y ? 0 : x === "ok" ? 1 : -1; } },
+  { nom: "Marge de temps", aide: "pire tour, en part de la limite (plus bas = mieux)", rendu: f => renduMarge(f),
+    cmp: (a, b) => { const x = ratioTemps(a), y = ratioTemps(b); return x == null || y == null ? null : Math.abs(x - y) < 0.03 ? 0 : x < y ? 1 : -1; } },
+  { nom: "Profondeur de recherche", aide: "coups calculés à l'avance (plus haut = mieux)", rendu: renduProfondeur,
+    cmp: (a, b) => { const x = a.test?.profondeur_moy, y = b.test?.profondeur_moy; return x == null || y == null ? null : Math.abs(x - y) < 0.5 ? 0 : x > y ? 1 : -1; } },
+  { nom: "Résultat dans l'arène", aide: "ligue, puis place dans la ligue", rendu: renduArene,
+    cmp: (a, b) => {
+      const x = a.arene, y = b.arene;
+      if (!x?.ligue || !y?.ligue) return null;
+      const lx = rangDeLigue(x.ligue), ly = rangDeLigue(y.ligue);
+      if (lx !== ly) return lx > ly ? 1 : -1;
+      return x.rang_ligue === y.rang_ligue ? 0 : x.rang_ligue < y.rang_ligue ? 1 : -1;
+    } },
+  { nom: "Taille du code", aide: "pour information", rendu: f => `${fmt(f.lignes, 0)} lignes`, cmp: () => "info" },
+];
+
+function badgeAvantage(c) {
+  if (c == null) return el("span", { class: "petit-texte" }, "pas de mesure");
+  if (c === "info") return el("span", { class: "petit-texte" }, "pour information");
+  if (c === "non_prouve") return badge("attention", "?", "Non prouvé");
+  if (c === 0) return badge("neutre", "=", "Égalité");
+  return el("span", { class: `badge camp-${c > 0 ? "a" : "b"}` },
+    el("span", { class: "pastille", "aria-hidden": "true" }, c > 0 ? "A" : "B"), c > 0 ? "A meilleure" : "B meilleure");
+}
+
+function commandePuzzle(jeu) {
+  const q = D.qualite || {}, c = D.cible || "";
+  if (jeu === "competition") return "";
+  if (jeu === q.jeu_courant && c.startsWith("puzzles/")) return `--puzzle ${c.slice(8)} `;
+  return `--puzzle ${(q.puzzles || {})[jeu] || jeu} `;
+}
+
+function decision(a, b, duel, jeu) {
+  const A = nomCourt(a.nom), B = nomCourt(b.nom);
+  const ra = ratioTemps(a);
+  const comparer = `python3 outils/cg.py ${commandePuzzle(jeu)}comparer ${cheminDe(a)} ${cheminDe(b)} -n 10 --top 2`;
+  if (etatFiabilite(a) === "echec")
+    return ["critique", "✕", `Ne soumettez pas ${A} : elle échoue aux vérifications (plantage, écart avec l'arbitre ou timeout).`];
+  if (ra != null && ra > 0.8)
+    return ["critique", "!", `Ne soumettez pas ${A} : son pire tour utilise ${fmt(100 * ra, 0)} % de la limite. Sur le serveur, c'est le timeout assuré.`];
+  if (!etatFiabilite(a))
+    return ["attention", "?", `${A} n'a pas encore été vérifiée. Lancez d'abord :`, `python3 outils/tester.py --source ${cheminDe(a)} --limite <vraie limite>`];
+  if (!duel)
+    return ["attention", "?", `Aucun duel direct entre ${A} et ${B} : rien ne prouve encore laquelle est la plus forte. Lancez :`, comparer];
+  const pct = duel.risque != null ? ` (risque de hasard ${fmt(100 * duel.risque, 1)} %)` : "";
+  switch (duel.verdict) {
+    case "meilleur": return ["ok", "✓", `${A} est prouvée plus forte que ${B}${pct}. Elle peut être soumise, hors promotion en cours.`];
+    case "moins_bon": return ["critique", "✕", `${B} est prouvée plus forte que ${A}${pct}. Gardez ${B}.`];
+    case "aucune": return ["neutre", "=", `${A} et ${B} jouent pareil sur toutes les paires : soumettre ${A} ne changerait rien, et remettrait le score dans l'incertitude.`];
+    case "incidents": return ["critique", "!", `${A} a fait des timeouts ou des plantages pendant le duel : ne la soumettez pas.`];
+    case "incidents_adversaire": return ["attention", "?", `${B} a fait des timeouts pendant le duel : ${A} est plus sûre, mais relancez un duel pour mesurer sa force :`, comparer];
+    default: return ["attention", "?", `Pas de différence prouvée entre ${A} et ${B}${pct}. Relancez le duel avec plus de paires :`, comparer.replace("-n 10", "-n 20")];
+  }
+}
+
+function rendreQualite() {
+  const zone = document.getElementById("qualite");
+  const q = D.qualite || { jeux: {} };
+  const jeux = Object.keys(q.jeux || {}).filter(j => q.jeux[j].length);
+  if (!jeux.length) {
+    zone.replaceChildren(carte("Qualité des versions", null, el("div", { class: "vide" },
+      "Aucune version enregistrée : python3 outils/sauver.py \"message\"")));
+    return;
+  }
+  let jeu = localStorage.getItem("cg-qualite-jeu");
+  if (!jeux.includes(jeu)) jeu = jeux.includes(q.jeu_courant) ? q.jeu_courant : jeux[0];
+  const etat = { a: null, b: null };
+
+  function choixParDefaut(fiches, a) {
+    const i = fiches.indexOf(a);
+    return fiches.find(f => f !== a && f.meilleure) || fiches[i - 1] || fiches.find(f => f !== a) || a;
+  }
+
+  function dessiner() {
+    const fiches = q.jeux[jeu];
+    const enJeu = f => jeu === q.jeu_courant && f.arene && D.progres && f.arene.soumission === D.progres.submission_id;
+    if (!fiches.includes(etat.a)) etat.a = fiches[fiches.length - 1];
+    if (!fiches.includes(etat.b) || etat.b === etat.a) etat.b = choixParDefaut(fiches, etat.a);
+
+    /* --- Sélecteur de jeu --- */
+    const selecteur = jeux.length > 1 ? el("div", { class: "selecteur", role: "group", "aria-label": "Jeu" },
+      jeux.map(j => {
+        const b = el("button", { type: "button", "aria-pressed": String(j === jeu) }, nomJeu(j));
+        b.addEventListener("click", () => { jeu = j; localStorage.setItem("cg-qualite-jeu", j); etat.a = etat.b = null; dessiner(); });
+        return b;
+      })) : null;
+
+    /* --- 1. Les critères --- */
+    const criteres = el("div", { class: "carte" },
+      el("div", { class: "entete-carte" },
+        el("div", {}, el("h2", {}, "Ce qui rend une version meilleure"),
+          el("p", { class: "aide" }, "Dans l'ordre : une version qui échoue à un critère éliminatoire ne se soumet pas, même si elle gagne plus.")),
+        selecteur),
+      el("div", { class: "criteres" }, CRITERES.map((c, i) => el("div", { class: "critere" },
+        el("span", { class: "num", "aria-hidden": "true" }, String(i + 1)),
+        el("h3", {}, c.titre), el("p", {}, c.regle),
+        el("div", { class: "poids" }, c.poids), el("div", { class: "source" }, `Mesuré par : ${c.source}`)))));
+
+    /* --- 2. Comparateur A / B --- */
+    const choix = (camp, valeur, changer) => {
+      const s = el("select", { "aria-label": `Version ${camp.toUpperCase()}` },
+        [...fiches].reverse().map(f => {
+          const o = el("option", { value: f.empreinte }, `${nomCourt(f.nom)}${f.meilleure ? " ★" : ""}${enJeu(f) ? " (en jeu)" : ""}`);
+          if (f === valeur) o.selected = true;
+          return o;
+        }));
+      s.addEventListener("change", () => { changer(fiches.find(f => f.empreinte === s.value)); dessiner(); });
+      return el("label", {}, el("span", { class: "titre-choix" }, el("span", { class: `camp ${camp}`, "aria-hidden": "true" }, camp.toUpperCase()),
+        camp === "a" ? "Version A (candidate)" : "Version B (référence)"), s);
+    };
+    const A = etat.a, B = etat.b;
+    const duel = [...(A.duels || [])].reverse().find(d => d.contre_empreinte === B.empreinte);
+    const lignes = CRITERES_COMPARES.map(c => ({ ...c, avantage: A === B ? 0 : c.cmp(A, B) }));
+    lignes.splice(2, 0, {
+      nom: "Duel direct", aide: "cg.py comparer entre A et B (décisif)",
+      renduA: () => duel ? el("div", {}, `${duel.gagne} paires gagnées`, el("div", { class: "petit-texte" }, `${duel.points ?? "–"} % des points`)) : el("span", { class: "petit-texte" }, "pas de duel"),
+      renduB: () => duel ? el("div", {}, `${duel.perdu} paires gagnées`, el("div", { class: "petit-texte" }, `${duel.points_autre ?? "–"} % des points`)) : el("span", { class: "petit-texte" }, "pas de duel"),
+      avantage: !duel ? null : { meilleur: 1, moins_bon: -1, aucune: 0, incidents: -1, incidents_adversaire: 1 }[duel.verdict] ?? "non_prouve",
+    });
+    const gagnes = lignes.filter(l => l.avantage === 1).length, perdus = lignes.filter(l => l.avantage === -1).length;
+    const egaux = lignes.filter(l => l.avantage === 0).length;
+    const [type, icone, texte, commande] = A === B ? ["neutre", "=", "Choisissez deux versions différentes."] : decision(A, B, duel, jeu);
+
+    const regA = A.reglages || {}, regB = B.reglages || {};
+    const diffReglages = [...new Set([...Object.keys(regA), ...Object.keys(regB)])].sort()
+      .filter(k => regA[k] !== regB[k]).map(k => ({ nom: k, avant: regB[k], apres: regA[k] }));
+
+    const comparateur = el("div", { class: "carte", id: "comparateur" },
+      el("h2", {}, "Comparer deux versions"),
+      el("p", { class: "aide" }, "Choisissez la version candidate (A) et celle qu'elle doit battre (B). Chaque ligne dit laquelle l'emporte, et pourquoi."),
+      el("div", { class: "choix-versions" },
+        choix("a", A, f => { etat.a = f; if (etat.b === f) etat.b = choixParDefaut(fiches, f); }),
+        choix("b", B, f => { etat.b = f; })),
+      el("div", { class: "defile comparateur" }, el("table", {},
+        el("thead", {}, el("tr", {},
+          el("th", {}, "Critère"),
+          el("th", { class: "camp-col" }, el("span", { class: "camp a", "aria-hidden": "true" }, "A"), ` ${nomCourt(A.nom)}`),
+          el("th", { class: "camp-col" }, el("span", { class: "camp b", "aria-hidden": "true" }, "B"), ` ${nomCourt(B.nom)}`),
+          el("th", {}, "Avantage"))),
+        el("tbody", {}, lignes.map(l => el("tr", {},
+          el("td", {}, el("div", {}, l.nom), el("div", { class: "petit-texte" }, l.aide)),
+          el("td", {}, l.renduA ? l.renduA() : l.rendu(A)),
+          el("td", {}, l.renduB ? l.renduB() : l.rendu(B)),
+          el("td", {}, badgeAvantage(l.avantage))))))),
+      el("p", { class: "aide", style: "margin:10px 0 0" },
+        `A l'emporte sur ${gagnes} critère${gagnes > 1 ? "s" : ""}, B sur ${perdus}, ${egaux} à égalité. `
+        + "Le duel direct décide : les autres critères expliquent pourquoi."),
+      diffReglages.length ? el("div", { style: "margin-top:10px" },
+        el("div", { class: "petit-texte" }, `Réglages qui changent de B à A :`),
+        el("ul", { class: "liste-reglages" }, diffReglages.map(r => el("li", {}, ...texteReglage(r))))) : null,
+      el("div", { class: "decision", role: "status" }, badge(type, icone, "Décision"),
+        el("div", {}, el("p", {}, texte), commande ? el("code", {}, commande) : null)));
+
+    /* --- 3. Fiches de toutes les versions --- */
+    const boutonComparer = f => {
+      const b = el("button", { type: "button", style: "margin-top:8px", "aria-label": `Comparer ${nomCourt(f.nom)}` }, "Comparer");
+      b.addEventListener("click", () => {
+        etat.a = f; etat.b = choixParDefaut(fiches, f); dessiner();
+        document.getElementById("comparateur").scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+      return b;
+    };
+    const tableFiches = el("div", { class: "carte" },
+      el("h2", {}, `Fiche de chaque version : ${nomJeu(jeu)}`),
+      el("p", { class: "aide" }, "La plus récente en haut. Deux fichiers au code identique forment une seule version."),
+      el("div", { class: "fiches" }, tableau([
+        { titre: "Version", rendu: f => el("div", {},
+            el("div", { class: "nom-version" }, nomCourt(f.nom)),
+            f.aussi.length ? el("div", { class: "petit-texte" }, `= ${f.aussi.map(nomCourt).join(", ")}`) : null,
+            marquesFiche(f, enJeu(f)),
+            f.notes.length ? el("div", { class: "petit-texte", style: "margin-top:4px;max-width:260px" }, f.notes[f.notes.length - 1]) : null,
+            boutonComparer(f)) },
+        { titre: "Fiabilité", rendu: badgeFiabilite },
+        { titre: "Marge de temps", rendu: f => renduMarge(f, true) },
+        { titre: "Profondeur", rendu: renduProfondeur },
+        { titre: "Duels", rendu: renduDuels },
+        { titre: "Arène", rendu: renduArene },
+        { titre: "Changements", rendu: renduChangements },
+      ], [...fiches].reverse())));
+
+    zone.replaceChildren(criteres, comparateur, tableFiches);
+  }
+  dessiner();
+}
+
 /* ====================== Navigation, thème, actualisation ====================== */
 const SECTIONS = {
   vue: ["Vue d'ensemble", "Votre place, votre score et la course au boss"],
   combats: ["Combats", "Les défaites à revoir et le bilan par adversaire"],
   classement: ["Classement", "Haut de votre ligue, vos voisins et votre pays"],
   analyses: ["Analyses avant soumission", "Comparaisons de versions et vérifications locales"],
+  qualite: ["Qualité des versions", "Ce qui rend une version meilleure, mesuré version par version"],
   versions: ["Versions", "Historique des bots enregistrés avec sauver.py"],
 };
 
@@ -927,7 +1261,7 @@ if (!D) {
     el("h2", {}, "Aucune donnée"),
     el("p", { class: "aide", style: "margin:0" }, "Lancez d'abord : python3 outils/tableau.py")));
 } else {
-  rendreEntete(); rendreVue(); rendreCombats(); rendreClassement(); rendreAnalyses(); rendreVersions();
+  rendreEntete(); rendreVue(); rendreCombats(); rendreClassement(); rendreAnalyses(); rendreQualite(); rendreVersions();
   // Le compte à rebours de promotion avance même sans rechargement.
   setInterval(rendreBarreLaterale, 30000);
 }

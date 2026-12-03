@@ -41,6 +41,13 @@ SIGNES_PLANTAGE = ("AddressSanitizer", "runtime error:", "EXCEPTION", "Segmentat
                    "terminate called", "Assertion", "LeakSanitizer")
 
 
+def empreinte(chemin):
+    """Identifie le code exact testé (même code = même empreinte, quel que soit le fichier)."""
+    import hashlib
+    with open(chemin, encoding="utf-8") as f:      # lu comme cg.py (texte) : mêmes empreintes
+        return hashlib.sha1(f.read().encode()).hexdigest()[:12]
+
+
 def compiler(sortie, flags, nom):
     cxx = shutil.which("g++") or shutil.which("clang++")
     if not cxx:
@@ -105,9 +112,13 @@ def tester(fichier, limite_ms, limite_premier_ms):
     profondeurs = re.findall(r"profondeur (\d+)", r.stderr)
 
     pire = max((ms for t, ms in temps if t > 0), default=0.0)
-    info = f", profondeur min {min(map(int, profondeurs))}" if profondeurs else ""
+    hors_premier = [ms for t, ms in temps if t > 0]
+    prof = list(map(int, profondeurs))
+    info = f", profondeur min {min(prof)}" if prof else ""
     RESULTATS.append({"fichier": nom, "ok": ok, "tours": len(temps), "pire_ms": round(pire, 1),
-                      "profondeur_min": min(map(int, profondeurs)) if profondeurs else None})
+                      "moy_ms": round(sum(hors_premier) / len(hors_premier), 1) if hors_premier else None,
+                      "profondeur_min": min(prof) if prof else None,
+                      "profondeur_moy": round(sum(prof) / len(prof), 1) if prof else None})
     print(f"  {'OK   ' if ok else 'ECHEC'}  {nom} : {len(temps)} tours, "
           f"pire tour (hors 1er) {pire:.1f} ms{info}")
     return ok
@@ -131,7 +142,10 @@ def main():
     for a in avert[:10]:
         print(f"  avertissement : {os.path.basename(a)}")
 
-    fichiers = args.fichiers or sorted(glob.glob(os.path.join(os.path.dirname(SOURCE), "tests", "*.txt")))
+    dossier_bot = os.path.dirname(SOURCE)
+    if os.path.basename(dossier_bot) == "versions":      # une version archivée : tests/ du jeu
+        dossier_bot = os.path.dirname(dossier_bot)
+    fichiers = args.fichiers or sorted(glob.glob(os.path.join(dossier_bot, "tests", "*.txt")))
     if not fichiers:
         sys.exit("Aucun fichier de test dans tests/")
 
@@ -142,7 +156,8 @@ def main():
     import json
     with open(os.path.join(RACINE, "donnees", "tests.jsonl"), "a", encoding="utf-8") as f:
         f.write(json.dumps({"date": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
-                            "source": os.path.relpath(SOURCE, RACINE), "limite_ms": args.limite,
+                            "source": os.path.relpath(SOURCE, RACINE), "empreinte": empreinte(SOURCE),
+                            "limite_ms": args.limite, "limite_premier_ms": args.limite_premier,
                             "ok": all(resultats), "avertissements": len(avert),
                             "fichiers": RESULTATS}, ensure_ascii=False) + "\n")
     if all(resultats):

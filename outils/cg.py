@@ -32,6 +32,7 @@ Le jeton est rangé dans ~/.config/codingame/token (jamais affiché, jamais dans
 """
 import argparse
 import datetime
+import hashlib
 import json
 import os
 import subprocess
@@ -553,6 +554,8 @@ def cmd_comparer(args):
     print("  " + texte)
     enregistrer("comparaisons", {
         "cible": nom_cible(), "nouveau": nom_a, "reference": nom_b, "panel": panel,
+        "empreinte_nouveau": hashlib.sha1(code_a.encode()).hexdigest()[:12],
+        "empreinte_reference": hashlib.sha1(code_b.encode()).hexdigest()[:12],
         "stats": stats, "nouveau_mieux": a_mieux, "reference_mieux": b_mieux, "pareil": egal,
         "risque_hasard": min(p_a, p_b), "verdict": code, "texte": texte, "paires": paires})
 

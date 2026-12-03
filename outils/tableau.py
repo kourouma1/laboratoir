@@ -15,6 +15,9 @@ mis en ligne) et les historiques de donnees/ (progres, comparaisons, tests).
 """
 import argparse
 import datetime
+import difflib
+import glob
+import hashlib
 import json
 import os
 import re
@@ -43,8 +46,8 @@ def lire_jsonl(nom):
     return lignes
 
 
-def lire_journal_versions():
-    chemin = os.path.join(RACINE, "versions", "JOURNAL.md")
+def lire_journal_versions(dossier=RACINE):
+    chemin = os.path.join(dossier, "versions", "JOURNAL.md")
     versions = []
     if os.path.exists(chemin):
         with open(chemin, encoding="utf-8") as f:
@@ -53,6 +56,178 @@ def lire_journal_versions():
                 if len(cases) == 4 and cases[0].startswith("v") and cases[0].endswith(".cpp"):
                     versions.append({"version": cases[0], "heure": cases[1], "marques": cases[2], "note": cases[3]})
     return versions
+
+
+# ====================== Fiches qualité des versions ======================
+MOTIF_REGLAGE = re.compile(r"^\s*(?:static\s+)?constexpr\s+[\w:<>]+\s+([A-Z][A-Z0-9_]*)\s*=\s*([^;]+);", re.M)
+MOTIF_SOUMISSION = re.compile(r"soumission (\d+)")
+ORDRE_LIGUES = ["wood3", "wood2", "wood1", "bronze", "silver", "gold", "legend"]
+
+
+def empreinte_texte(texte):
+    """Même calcul que tester.py et cg.py comparer : même code = même empreinte."""
+    return hashlib.sha1(texte.encode()).hexdigest()[:12]
+
+
+def dossiers_jeux():
+    """{nom du jeu : dossier} : « competition » (racine) puis chaque entrainement/<jeu>/."""
+    jeux = {"competition": RACINE}
+    for d in sorted(glob.glob(os.path.join(RACINE, "entrainement", "*", "versions"))):
+        jeux[os.path.basename(os.path.dirname(d))] = os.path.dirname(d)
+    return jeux
+
+
+def jeu_de_la_cible(cible, jeux):
+    genre, _, ident = (cible or "").partition("/")
+    if genre == "puzzles":
+        for nom in jeux:
+            if nom != "competition" and (ident == nom or ident.startswith(nom)):
+                return nom
+    return "competition"
+
+
+def resume_test(t):
+    f = t.get("fichiers") or []
+    val = lambda cle: [x[cle] for x in f if x.get(cle) is not None]
+    moy = lambda l: round(sum(l) / len(l), 1) if l else None
+    return {"date": t.get("date"), "ok": t.get("ok"), "limite_ms": t.get("limite_ms"),
+            "avertissements": t.get("avertissements"), "parties": len(f),
+            "tours": sum(x.get("tours") or 0 for x in f),
+            "pire_ms": max(val("pire_ms"), default=None), "moy_ms": moy(val("moy_ms")),
+            "profondeur_min": min(val("profondeur_min"), default=None),
+            "profondeur_moy": moy(val("profondeur_moy")),
+            "echecs": [x.get("fichier") for x in f if not x.get("ok")]}
+
+
+def fiches_jeu(dossier, tests, comparaisons, historique):
+    vdir = os.path.join(dossier, "versions")
+    journal = {v["version"]: v for v in lire_journal_versions(dossier)}
+    emp_meilleure = None
+    if os.path.exists(os.path.join(vdir, "MEILLEURE.cpp")):
+        with open(os.path.join(vdir, "MEILLEURE.cpp"), encoding="utf-8") as f:
+            emp_meilleure = empreinte_texte(f.read())
+    emp_bot = None
+    if os.path.exists(os.path.join(dossier, "bot.cpp")):
+        with open(os.path.join(dossier, "bot.cpp"), encoding="utf-8") as f:
+            emp_bot = empreinte_texte(f.read())
+
+    def numero(chemin):
+        m = re.match(r"v(\d+)", os.path.basename(chemin))
+        return int(m.group(1)) if m else 0
+
+    fichiers = [f for f in glob.glob(os.path.join(vdir, "*.cpp")) if os.path.basename(f) != "MEILLEURE.cpp"]
+    fichiers.sort(key=lambda f: (numero(f), os.path.getmtime(f), f))
+
+    # Une fiche par code distinct (deux copies identiques = une seule version,
+    # nommée d'après la copie la plus récente, ex. v004 = v003 resoumise).
+    fiches, par_emp = [], {}
+    for chemin in fichiers:
+        with open(chemin, encoding="utf-8") as f:
+            texte = f.read()
+        emp = empreinte_texte(texte)
+        nom, rel = os.path.basename(chemin), os.path.relpath(chemin, RACINE)
+        if emp in par_emp:
+            fiche = par_emp[emp]
+            fiche["aussi"].append(fiche["nom"])
+            fiche["nom"] = nom
+            fiche["chemins"].append(rel)
+            fiche["_numero"] = numero(chemin)
+        else:
+            reglages = {}
+            for k, v in MOTIF_REGLAGE.findall(texte):
+                reglages.setdefault(k, v.split(",")[0].strip())
+            fiche = {"_numero": numero(chemin), "nom": nom, "aussi": [], "chemins": [rel], "empreinte": emp,
+                     "lignes": sum(1 for l in texte.splitlines() if l.strip()),
+                     "reglages": reglages, "_texte": texte, "notes": [], "marques": [],
+                     "meilleure": emp == emp_meilleure, "bot_actuel": emp == emp_bot}
+            par_emp[emp] = fiche
+            fiches.append(fiche)
+        j = journal.get(nom)
+        if j:
+            fiche["heure"] = fiche.get("heure") or j["heure"]
+            fiche["notes"].append(j["note"])
+            fiche["marques"] += [m for m in j["marques"].split() if m not in fiche["marques"]]
+
+    fiches.sort(key=lambda f: f["_numero"])
+    for i, fiche in enumerate(fiches):
+        emp, chemins = fiche["empreinte"], set(fiche["chemins"])
+        # Changements depuis la version précédente
+        if i:
+            prec = fiches[i - 1]
+            plus = moins = 0
+            for l in difflib.unified_diff(prec["_texte"].splitlines(), fiche["_texte"].splitlines(), lineterm="", n=0):
+                if l.startswith("+") and not l.startswith("+++"):
+                    plus += 1
+                elif l.startswith("-") and not l.startswith("---"):
+                    moins += 1
+            fiche["depuis"] = {"version": prec["nom"], "ajouts": plus, "retraits": moins,
+                               "reglages": [{"nom": k, "avant": prec["reglages"].get(k), "apres": fiche["reglages"].get(k)}
+                                            for k in sorted(set(prec["reglages"]) | set(fiche["reglages"]))
+                                            if prec["reglages"].get(k) != fiche["reglages"].get(k)]}
+        # Dernier passage de tester.py sur ce code exact
+        t = [x for x in tests if x.get("empreinte") == emp or x.get("source") in chemins]
+        fiche["test"] = resume_test(t[-1]) if t else None
+        fiche["nb_tests"] = len(t)
+        # Duels (cg.py comparer) où cette version figure, de son point de vue
+        duels = []
+        inverse = {"meilleur": "moins_bon", "moins_bon": "meilleur", "incidents": "incidents_adversaire"}
+        for c in comparaisons:
+            st = c.get("stats") or {}
+            if c.get("empreinte_nouveau") == emp or c.get("nouveau") in chemins:
+                moi, lui, autre, gagne, perdu, verdict = st.get("A", {}), st.get("B", {}), c.get("reference"), \
+                    c.get("nouveau_mieux", 0), c.get("reference_mieux", 0), c.get("verdict")
+                emp_autre = c.get("empreinte_reference")
+            elif c.get("empreinte_reference") == emp or c.get("reference") in chemins:
+                moi, lui, autre, gagne, perdu = st.get("B", {}), st.get("A", {}), c.get("nouveau"), \
+                    c.get("reference_mieux", 0), c.get("nouveau_mieux", 0)
+                verdict = inverse.get(c.get("verdict"), c.get("verdict"))
+                emp_autre = c.get("empreinte_nouveau")
+            else:
+                continue
+            if not emp_autre and autre and os.path.exists(os.path.join(RACINE, autre)):
+                with open(os.path.join(RACINE, autre), encoding="utf-8") as f:
+                    emp_autre = empreinte_texte(f.read())
+            pct = lambda s_: round(100 * s_["pts"] / s_["j"], 1) if s_.get("j") else None
+            duels.append({"date": c.get("date"), "contre": os.path.basename(autre or "?"), "contre_empreinte": emp_autre,
+                          "gagne": gagne, "perdu": perdu, "pareil": c.get("pareil", 0),
+                          "points": pct(moi), "points_autre": pct(lui),
+                          "incidents": moi.get("inc", 0), "parties": moi.get("j", 0),
+                          "risque": c.get("risque_hasard"), "verdict": verdict})
+        fiche["duels"] = duels
+        # Résultat dans l'arène (soumission notée dans le journal par cg.py soumettre)
+        arene = None
+        for note in fiche["notes"]:
+            m = MOTIF_SOUMISSION.search(note)
+            if not m:
+                continue
+            hist = [h for h in historique if str(h.get("soumission")) == m.group(1)]
+            if hist:
+                fin = hist[-1]
+                meilleure_ligue = max((h.get("ligue") for h in hist if h.get("ligue")),
+                                      key=lambda l: ORDRE_LIGUES.index(code_ligue(l)) if code_ligue(l) in ORDRE_LIGUES else -1,
+                                      default=None)
+                arene = {"soumission": int(m.group(1)), "ligue": fin.get("ligue"), "score": fin.get("score"),
+                         "score_boss": fin.get("score_boss"), "rang_ligue": fin.get("rang_ligue"),
+                         "total_ligue": fin.get("total_ligue"), "pourcentage": fin.get("pourcentage"),
+                         "meilleure_ligue": meilleure_ligue, "debut": hist[0].get("date"), "fin": fin.get("date")}
+            else:
+                arene = {"soumission": int(m.group(1))}
+        fiche["arene"] = arene
+    for fiche in fiches:
+        del fiche["_texte"], fiche["_numero"]
+    return fiches
+
+
+def qualite(cible):
+    jeux = dossiers_jeux()
+    tests, comps, hist = lire_jsonl("tests"), lire_jsonl("comparaisons"), lire_jsonl("progres")
+    puzzles = {}
+    for h in hist:   # identifiant CodinGame de chaque jeu d'entraînement (ex. tron -> tron-battle)
+        c = h.get("cible") or ""
+        if c.startswith("puzzles/") and jeu_de_la_cible(c, jeux) != "competition":
+            puzzles[jeu_de_la_cible(c, jeux)] = c[len("puzzles/"):]
+    return {"jeu_courant": jeu_de_la_cible(cible, jeux), "puzzles": puzzles,
+            "jeux": {nom: fiches_jeu(d, tests, comps, hist) for nom, d in jeux.items()}}
 
 
 def code_ligue(nom):
@@ -116,7 +291,12 @@ def collecter():
     donnees["historique"] = [h for h in lire_jsonl("progres") if h.get("cible") == cible]
     donnees["comparaisons"] = lire_jsonl("comparaisons")
     donnees["tests"] = lire_jsonl("tests")[-30:]
-    donnees["versions"] = lire_journal_versions()
+    jeux = dossiers_jeux()
+    donnees["versions"] = lire_journal_versions(jeux[jeu_de_la_cible(cible, jeux)])
+    try:
+        donnees["qualite"] = qualite(cible)
+    except Exception as e:  # une fiche illisible ne doit pas bloquer le tableau
+        erreurs["qualite"] = f"{type(e).__name__}: {e}"
     donnees["erreurs"] = erreurs
 
     os.makedirs(os.path.dirname(SORTIE), exist_ok=True)
