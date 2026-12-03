@@ -1,0 +1,7 @@
+{
+  "limite_tour_ms": null,
+  "limite_premier_tour_ms": null,
+  "joueurs_min": null,
+  "joueurs_max": null,
+  "note": "Rempli le jour J par outils/jour_j.py (à vérifier dans l'énoncé). Utilisé par tester.py et cg.py soumettre."
+}

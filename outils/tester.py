@@ -41,6 +41,17 @@ SIGNES_PLANTAGE = ("AddressSanitizer", "runtime error:", "EXCEPTION", "Segmentat
                    "terminate called", "Assertion", "LeakSanitizer")
 
 
+def limites_du_jeu():
+    """Vraies limites de l'énoncé, fixées une fois dans jeu.json (outils/jour_j.py)."""
+    import json
+    try:
+        with open(os.path.join(RACINE, "jeu.json"), encoding="utf-8") as f:
+            j = json.load(f)
+        return j.get("limite_tour_ms") or 50, j.get("limite_premier_tour_ms") or 1000
+    except (OSError, ValueError):
+        return 50, 1000
+
+
 def empreinte(chemin):
     """Identifie le code exact testé (même code = même empreinte, quel que soit le fichier)."""
     import hashlib
@@ -128,8 +139,9 @@ def main():
     global SOURCE
     ap = argparse.ArgumentParser()
     ap.add_argument("fichiers", nargs="*")
-    ap.add_argument("--limite", type=float, default=50, help="ms par tour")
-    ap.add_argument("--limite-premier", type=float, default=1000, help="ms au 1er tour")
+    lim_tour, lim_premier = limites_du_jeu()
+    ap.add_argument("--limite", type=float, default=lim_tour, help=f"ms par tour (défaut jeu.json : {lim_tour})")
+    ap.add_argument("--limite-premier", type=float, default=lim_premier, help=f"ms au 1er tour (défaut jeu.json : {lim_premier})")
     ap.add_argument("--source", default=SOURCE, help="fichier C++ à tester (défaut bot.cpp)")
     args = ap.parse_args()
     SOURCE = os.path.abspath(args.source)

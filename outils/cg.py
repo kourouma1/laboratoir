@@ -169,6 +169,15 @@ def chemin_cible():
     return f"/{c['type']}/{c['id']}"
 
 
+def charger_jeu():
+    """jeu.json : vraies limites du jeu de la compétition (rempli par outils/jour_j.py)."""
+    try:
+        with open(os.path.join(RACINE, "jeu.json"), encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
 def lire_code(fichier):
     with open(fichier, encoding="utf-8") as f:
         return f.read()
@@ -594,6 +603,18 @@ def cmd_soumettre(args):
         confirmation = "OUI PROMOTION"
     elif p.get("in_progress"):
         print(f"  (matchs de classement en cours : {p.get('percentage', 0)} %, le score n'est pas encore stable)")
+    # Garde-fou : gel des 30 dernières minutes (le recalcul final juge la dernière soumission).
+    if CIBLE_FORCEE is None and charger_cible().get("type") == "challenges":
+        try:
+            fin = requete("GET", chemin_cible()).get("end")
+            if fin:
+                reste = (datetime.datetime.fromisoformat(fin.replace("Z", "+00:00"))
+                         - datetime.datetime.now(datetime.timezone.utc)).total_seconds() / 60
+                if 0 < reste <= 30:
+                    print(f"\n  !!  GEL : il reste {reste:.0f} min. Une soumission maintenant n'aura pas ses 100 matchs.")
+                    confirmation += " GEL"
+        except Exception as e:
+            print(f"  (heure de fin inconnue : {e})")
     if input(f"  Tapez {confirmation} pour soumettre : ").strip() != confirmation:
         sys.exit("  Annulé.")
     r = requete("POST", chemin_cible() + "/submissions", {"language": LANGAGE, "code": lire_code(args.code)})
@@ -707,8 +728,11 @@ def main():
     p = sp.add_parser("soumettre")
     p.add_argument("message")
     p.add_argument("--code", default=BOT)
-    p.add_argument("--limite", type=float, default=50, help="ms par tour pour tester.py")
-    p.add_argument("--limite-premier", type=float, default=1000, help="ms au 1er tour pour tester.py")
+    jeu = charger_jeu()
+    p.add_argument("--limite", type=float, default=jeu.get("limite_tour_ms") or 50,
+                   help="ms par tour pour tester.py (défaut : jeu.json)")
+    p.add_argument("--limite-premier", type=float, default=jeu.get("limite_premier_tour_ms") or 1000,
+                   help="ms au 1er tour pour tester.py (défaut : jeu.json)")
     p.add_argument("--sans-test", action="store_true")
     p.set_defaults(f=cmd_soumettre)
 
