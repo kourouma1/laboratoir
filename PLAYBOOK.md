@@ -14,6 +14,9 @@ bot/
 ├── outils/cg.py         ← client de l'API Agent CodinGame (tests, soumission, classement)
 ├── outils/arene.py      ← ARÈNE LOCALE : duels entre versions, sans quota (règles dans arbitre.py)
 ├── arbitre.py           ← règles du jeu pour l'arène locale (modèle à remplir le jour J)
+├── jeu.json             ← vraies limites de temps du jeu (rempli par outils/jour_j.py)
+├── outils/jour_j.py     ← LA commande du matin (contrôle, attente, énoncé, limites, tableau)
+├── outils/prevol.py     ← contrôle complet en une commande
 ├── build/               ← exécutables compilés par tester.py
 ├── logs/                ← journaux JSON des parties de test (créé par cg.py)
 └── versions/            ← copies datées, MEILLEURE.cpp, JOURNAL.md
@@ -29,6 +32,22 @@ bot/
 
 Règle d'or : **une soumission écrase la précédente, même si elle est moins bonne.**
 Personne d'autre que le pilote ne soumet.
+
+## Le matin (avant l'ouverture) : UNE commande
+
+```bash
+git pull --rebase
+python3 outils/jour_j.py
+```
+
+Elle contrôle tout (`prevol.py` : horloge, connexion, inscription, équipe, bot, git, alimentation),
+bloque la mise en veille, attend l'ouverture, télécharge l'énoncé, **trouve les limites de temps
+et les écrit dans `jeu.json`** (tester.py et soumettre les utilisent tout seuls), lance le tableau
+de bord et affiche les valeurs à mettre dans `bot.cpp`. Vérifier les limites lues dans l'énoncé ;
+les corriger au besoin : `python3 outils/jour_j.py --limites <ms par tour> <ms 1er tour>`.
+
+Pendant la journée : `python3 outils/prevol.py` après chaque gros changement (✕ = à corriger).
+Plan B réseau : partage de connexion du téléphone prêt, chargeur branché.
 
 ## Déroulé de la journée (H0 = ouverture de la session)
 

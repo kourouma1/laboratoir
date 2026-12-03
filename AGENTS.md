@@ -38,6 +38,7 @@ Le plan de la journée est dans [PLAYBOOK.md](PLAYBOOK.md).
 ```
 bot.cpp                  LE bot de la compétition (C++17, sections numérotées 1 à 8)
 arbitre.py               règles du jeu pour l'arène locale (modèle à remplir le jour J)
+jeu.json                 vraies limites de temps du jeu (rempli par outils/jour_j.py)
 PLAYBOOK.md              plan de la journée, rôles, protocole de soumission
 tests/*.txt              entrées réelles d'une partie (un fichier = une partie)
 versions/                archives vNNN_HHMMSS.cpp, MEILLEURE.cpp, JOURNAL.md (ne pas modifier)
@@ -47,6 +48,8 @@ outils/arene.py          arène locale : duels entre versions sans quota (règle
 outils/sauver.py         archive une version : copie + journal + commit + étiquette git
 outils/tableau.py        met à jour le tableau de bord (tableau/index.html, ouvert dans un navigateur)
 outils/nouveau_jeu.py    prépare un jeu d'entraînement dans entrainement/<jeu>/
+outils/jour_j.py         la commande du matin : contrôle, attente, énoncé, limites, tableau de bord
+outils/prevol.py         contrôle complet (horloge, API, inscription, équipe, bot, git, machine)
 modeles/arbitre_modele.py   modèle commenté d'arbitre
 entrainement/tron/       exemple complet : bot (ligue Légende), arbitre.py, tests, versions
 entrainement/ataxx/      exemple : lecture du plateau et contrôle ECART
@@ -66,6 +69,9 @@ python3 outils/tester.py --limite 50   # doit afficher « TOUT EST OK »
 
 | Besoin | Commande |
 |---|---|
+| Le matin, tout préparer | `python3 outils/jour_j.py` |
+| Tout vérifier (✕ = à corriger) | `python3 outils/prevol.py` |
+| Corriger les limites de temps | `python3 outils/jour_j.py --limites <ms par tour> <ms 1er tour>` |
 | Énoncé du jeu | `python3 outils/cg.py enonce` |
 | Vérifier le bot (avant toute proposition) | `python3 outils/tester.py --limite <VRAIE limite en ms> --limite-premier <ms>` |
 | Récupérer des entrées réelles | `python3 outils/cg.py test --extraire` |
@@ -75,7 +81,9 @@ python3 outils/tester.py --limite 50   # doit afficher « TOUT EST OK »
 | Où en est le bot | `python3 outils/cg.py progres` |
 | Tableau de bord | `python3 outils/tableau.py --suivre 60` puis ouvrir `tableau/index.html` |
 
-`--limite` de `tester.py` = la **vraie** limite de l'énoncé, pas le budget du bot.
+`tester.py` et `cg.py soumettre` lisent les **vraies** limites dans `jeu.json` ; `--limite`
+ne sert qu'à les remplacer (vraie limite de l'énoncé, jamais le budget du bot).
+`cg.py soumettre` exige `OUI PROMOTION` pendant une promotion et `OUI GEL` dans les 30 dernières minutes.
 
 ## Règles du code C++ (`bot.cpp`)
 
