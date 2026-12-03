@@ -630,18 +630,21 @@ function rendreBarreLaterale() {
   const ligne = (lbl, val) => el("div", { class: "ligne-ctx" }, el("span", { class: "lbl" }, lbl), el("span", { class: "val" }, val));
   const promo = texteDuree(minutesAvantPromotion());
 
-  ctx.replaceChildren(
+  const legende = rangDeLigue(p.league) === ORDRE_LIGUE.length - 1;
+  ctx.replaceChildren(...[
     el("div", { class: "cible-ctx", title: `${genre} : ${nom}` }, `${genre} · ${nom}`),
     ligne("Joueur", D.pseudo || "–"),
     ligne("Ligue", puceLigue(p.league)),
     ligne("Place", p.league_rank ? `${rangTexte(p.league_rank)} / ${fmt(p.league_total, 0)}` : "–"),
+    (() => { const cn = courseNationale(); return cn ? ligne(`Pays${cn.pays ? ` (${cn.pays})` : ""}`, `${rangTexte(cn.rang)} / ${cn.total}`) : null; })(),
     ligne("Score", fmt(p.score)),
     ecart == null ? null : ligne("Écart au boss", `${ecart >= 0 ? "+" : ""}${fmt(ecart)}`),
-    p.eligible_for_promotion ? badge("ok", "✓", "Promotion possible")
+    legende ? badge("ok", "★", "Ligue maximale")
+      : p.eligible_for_promotion ? badge("ok", "✓", "Promotion possible")
       : ecart != null && ecart < 0 ? badge("attention", "!", "Sous le boss")
       : p.in_progress ? badge("neutre", "…", `Matchs en cours ${fmt(p.percentage, 0)} %`)
       : badge("neutre", "…", "En attente"),
-    promo ? el("div", { class: "note" }, `Prochaine vague de promotion ${promo}`) : null);
+    promo && !legende ? el("div", { class: "note" }, `Prochaine vague de promotion ${promo}`) : null].filter(Boolean));
 
   const { faits, d } = bilanCombats();
   const compteur = (id, texte, titre) => {
@@ -675,6 +678,19 @@ function bilanCombats() {
   return { faits, v, d: faits.length - v };
 }
 
+/* Course nationale : une seule équipe qualifiée par pays. */
+function courseNationale() {
+  const c = D.classements || {};
+  const pays = c.pays || [];
+  const i = pays.findIndex(r => r.me);
+  if (i < 0) return null;
+  const moi = pays[i], premier = pays[0], suivant = pays[i + 1], devant = pays[i - 1];
+  const memeLigue = (a, b) => a && b && (a.league || "") === (b.league || "");
+  return { rang: i + 1, total: pays.length, pays: c.code_pays, moi, premier, suivant, devant,
+    avance: suivant ? (memeLigue(moi, suivant) ? moi.score - suivant.score : "ligue") : null,
+    retard: i > 0 ? (memeLigue(moi, premier) ? premier.score - moi.score : "ligue") : null };
+}
+
 function rendreVue() {
   const zone = document.getElementById("vue");
   const p = D.progres || {};
@@ -687,10 +703,11 @@ function rendreVue() {
       el("span", { class: "chiffre" }, rangTexte(p.league_rank)),
       el("span", { class: "contexte" }, `sur ${fmt(p.league_total, 0)} · ligue ${ligueFr(p.league)[0]} · ${fmt(p.rank, 0)}ᵉ au général sur ${fmt(p.total, 0)}`)),
     el("div", { style: "margin-top:10px" },
-      p.eligible_for_promotion ? badge("ok", "✓", "Promotion possible")
+      rangDeLigue(p.league) === ORDRE_LIGUE.length - 1 ? badge("ok", "★", "Ligue maximale : pas de promotion")
+        : p.eligible_for_promotion ? badge("ok", "✓", "Promotion possible")
         : ecart != null && ecart < 0 ? badge("attention", "!", "Sous le score du boss")
         : badge("neutre", "…", "En attente de promotion"),
-      minutesAvantPromotion() != null ? el("span", { class: "aide", style: "margin-left:10px" },
+      minutesAvantPromotion() != null && rangDeLigue(p.league) !== ORDRE_LIGUE.length - 1 ? el("span", { class: "aide", style: "margin-left:10px" },
         `prochaine vague de promotion ${texteDuree(minutesAvantPromotion())}`) : null));
 
   const jauge = el("div", { class: "jauge" }, el("span", { style: `width:${Math.min(100, p.percentage || 0)}%` }));
@@ -720,7 +737,29 @@ function rendreVue() {
         { titre: "Place", rendu: h => `${h.rang_ligue ?? "–"}/${h.total_ligue ?? "–"}`, nombre: true },
       ], [...hist].reverse())));
 
-  zone.replaceChildren(heros, tuiles, graph);
+  const cn = courseNationale();
+  let course = null;
+  if (cn) {
+    const nom = r => r ? (r.nickname || "?") : "–";
+    const ecartTexte = (x, sens) => x === "ligue" ? `${sens} d'une ligue` : `${fmt(x)} point${Math.abs(x) >= 2 ? "s" : ""}`;
+    const qualifie = cn.rang === 1;
+    course = carte(`Course à la qualification${cn.pays ? ` (${cn.pays})` : ""}`,
+      "Une seule équipe par pays se qualifie : c'est CE classement qui compte.",
+      el("div", { class: "heros" },
+        el("span", { class: "chiffre" }, rangTexte(cn.rang)),
+        el("span", { class: "contexte" }, `du pays (${cn.total} équipe${cn.total > 1 ? "s" : ""} classée${cn.total > 1 ? "s" : ""})`)),
+      el("div", { style: "margin-top:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap" },
+        qualifie ? badge("ok", "✓", "Place qualificative") : badge("attention", "!", "Hors qualification"),
+        el("span", { class: "aide", style: "margin:0" },
+          qualifie
+            ? (cn.suivant ? `Avance sur ${nom(cn.suivant)} (2ᵉ) : ${ecartTexte(cn.avance, "devant")}` : "Aucune autre équipe du pays classée")
+            : `Retard sur ${nom(cn.premier)} (1ᵉʳ) : ${ecartTexte(cn.retard, "derrière")}`)),
+      el("p", { class: "aide", style: "margin:10px 0 0" },
+        qualifie
+          ? "En tête : ne prenez plus de risque inutile. Ne soumettez qu'une version PROUVÉE plus forte, et jamais près de la fin."
+          : "Derrière : il faut une version nettement plus forte, soumise TÔT pour qu'elle ait le temps de jouer ses matchs."));
+  }
+  zone.replaceChildren(...[course, heros, tuiles, graph].filter(Boolean));
 }
 
 function rendreCombats() {
