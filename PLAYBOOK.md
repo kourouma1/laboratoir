@@ -231,6 +231,7 @@ sur les **mêmes parties** (même graine : même carte, même place) et donne le
    l'**écart estimé en Elo** avec son intervalle à 95 % : tant que l'intervalle contient 0, rien n'est prouvé.
    Ordres de grandeur (paires **tranchées**, les « pareil » ne comptent pas) : un gain de 100 Elo
    se voit en ~60 paires, 50 Elo en ~250, 15 Elo demanderait ~2 500 paires (impossible en 6 h : on vise les gros gains).
+   **En direct** : tableau de bord, section Analyses (carte « Arène locale », mise à jour toutes les 10 s).
 4. **Confirmer avec le vrai arbitre** (`cg.py comparer`) avant de soumettre : l'arène n'est juste
    que si `arbitre.py` l'est. Si l'arène et CodinGame ne sont pas d'accord, c'est `arbitre.py` qu'on corrige.
 

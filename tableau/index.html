@@ -276,6 +276,17 @@
   .cle-rect { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
 
   /* Barre segmentée (fine : par adversaire ; haute : paires d'une comparaison) */
+  /* Arène en direct : progression du test séquentiel */
+  .sprt { position: relative; height: 10px; border-radius: 999px; margin: 10px 0 4px;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--serie-2) 35%, var(--surface)), var(--surface-2) 50%, color-mix(in srgb, var(--serie-1) 35%, var(--surface))); }
+  .sprt .zero { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--texte-2); }
+  .sprt .curseur { position: absolute; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%;
+    background: var(--texte); border: 2px solid var(--surface); transition: left .6s ease; }
+  .sprt-bornes { display: flex; justify-content: space-between; font-size: 12px; color: var(--texte-2); }
+  .direct-point { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); margin-right: 6px;
+    animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .25; } }
+  @media (prefers-reduced-motion: reduce) { .direct-point { animation: none; } .sprt .curseur { transition: none; } }
   .segmentee { display: flex; gap: 2px; height: 8px; min-width: 120px; }
   .segmentee > span { border-radius: 999px; }
   .segmentee.haute { height: 28px; margin: 8px 0 6px; }
@@ -435,6 +446,7 @@
 </div>
 
 <script src="donnees.js"></script>
+<script src="arene.js" onerror="this.remove()"></script>
 <script>
 "use strict";
 /* ====================== Outils DOM (texte toujours via textContent) ====================== */
@@ -889,6 +901,98 @@ const VERDICTS = {
   aucune: ["neutre", "=", "Aucune différence : inutile de soumettre"],
 };
 
+/* ====================== Arène locale en direct (tableau/arene.js, écrit par outils/arene.py) ====================== */
+function etatArene() {
+  const A = window.ARENE;
+  if (!A) return null;
+  const vieux = A.en_cours && Date.now() - new Date(A.maj).getTime() > 5 * 60000;
+  return { A, vieux, actif: A.en_cours && !vieux };
+}
+
+function rendreArene() {
+  const zone = document.getElementById("arene-direct");
+  const e = etatArene();
+  const pastille = document.getElementById("n-analyses");
+  if (pastille && e?.actif) { pastille.textContent = `● ${e.A.joue}/${e.A.max}`; pastille.title = "Arène locale en cours"; }
+  if (!zone) return;
+  if (!e) {
+    zone.replaceChildren(carte("Arène locale", null, el("div", { class: "vide" },
+      "Aucun duel local lancé. Exemple : python3 outils/arene.py bot.cpp versions/MEILLEURE.cpp --sprt")));
+    return;
+  }
+  const { A, vieux, actif } = e;
+  const statut = actif ? badge("neutre", "…", `En cours : paire ${A.joue} sur ${A.max} au plus`)
+    : vieux ? badge("attention", "!", "Interrompue (plus de nouvelles depuis 5 min)")
+    : badge(...(VERDICTS[A.verdict] || ["neutre", "?", A.verdict]));
+  const tranchees = (A.nouveau_mieux || 0) + (A.reference_mieux || 0);
+  const total = tranchees + (A.pareil || 0);
+  const seg = (n, couleur, nom, sombre) => n ? el("span", {
+    style: `flex:${n};background:var(${couleur})`, class: sombre ? "sombre-texte" : "", title: `${nom} : ${n}`,
+  }, n / total > 0.12 ? `${n}` : "") : null;
+  const elo = A.elo;
+  const signe = x => (x > 0 ? "+" : x < 0 ? "−" : "") + fmt(Math.abs(x), 0);
+  const prouve = elo && (elo[1] > 0 || elo[2] < 0);
+
+  let blocSprt = null;
+  if (A.sprt) {
+    const { llr, bas, haut } = A.sprt;
+    const pos = v => `${Math.max(0, Math.min(100, 100 * (v - bas) / (haut - bas)))}%`;
+    blocSprt = el("div", { style: "margin-top:14px" },
+      el("div", { style: "font-size:13px;color:var(--texte-2)" },
+        "Preuve (test séquentiel) : le curseur avance à chaque paire tranchée ; l'arène s'arrête quand il touche un bord."),
+      el("div", { class: "sprt", role: "img",
+        "aria-label": `Statistique ${fmt(llr, 2)} entre ${fmt(bas, 2)} (pas de gain) et ${fmt(haut, 2)} (gain d'au moins ${A.sprt.elo} Elo)` },
+        el("span", { class: "zero", style: `left:${pos(0)}` }),
+        el("span", { class: "curseur", style: `left:${pos(llr)}` })),
+      el("div", { class: "sprt-bornes" },
+        el("span", {}, "◀ Pas de gain : on garde la référence"),
+        el("span", {}, `Gain d'au moins ${fmt(A.sprt.elo, 0)} Elo ▶`)));
+  }
+
+  zone.replaceChildren(el("div", { class: "carte" },
+    el("div", { class: "comparaison-entete" },
+      el("div", {},
+        el("h2", {}, actif ? el("span", { class: "direct-point", "aria-hidden": "true" }) : null,
+          `Arène locale${A.jeu ? ` · ${A.jeu}` : ""}`),
+        el("div", { class: "fichiers" }, "Nouveau ", el("code", {}, A.nouveau), " contre référence ", el("code", {}, A.reference))),
+      statut),
+    el("div", { class: "grille-tuiles", style: "margin-top:12px" },
+      tuile("Écart estimé", elo ? `${signe(elo[0])} Elo` : "–",
+        elo ? `95 % : entre ${signe(elo[1])} et ${signe(elo[2])}${prouve ? "" : " (contient 0)"}` : "il faut au moins 2 paires"),
+      tuile("Paires jouées", `${A.joue ?? 0}`, `${tranchees} tranchées, ${A.pareil || 0} pareil`),
+      tuile("Points gagnés", A.pts && A.joue ? `${fmt(100 * A.pts[0], 0)} % / ${fmt(100 * A.pts[1], 0)} %` : "–", "nouveau / référence"),
+      tuile("Timeouts, sorties invalides", A.incidents ? `${A.incidents[0]} / ${A.incidents[1]}` : "–",
+        A.pire_ms && A.joue ? `pire tour ${A.pire_ms[0]} / ${A.pire_ms[1]} ms (limite ${fmt(A.limite_ms, 0)})` : "",
+        A.incidents?.[0] ? "alerte" : "")),
+    total ? el("div", { class: "segmentee haute", role: "img",
+      "aria-label": `${A.nouveau_mieux} paires où le nouveau fait mieux, ${A.pareil} pareil, ${A.reference_mieux} où la référence fait mieux` },
+      seg(A.nouveau_mieux, "--serie-1", "Nouveau mieux"), seg(A.pareil, "--neutre", "Pareil", true), seg(A.reference_mieux, "--serie-2", "Référence mieux")) : null,
+    total ? el("div", { class: "legende" },
+      el("span", {}, el("span", { class: "cle-rect", style: "background:var(--serie-1)" }), `Nouveau mieux (${A.nouveau_mieux})`),
+      el("span", {}, el("span", { class: "cle-rect", style: "background:var(--neutre)" }), `Pareil (${A.pareil})`),
+      el("span", {}, el("span", { class: "cle-rect", style: "background:var(--serie-2)" }), `Référence mieux (${A.reference_mieux})`)) : null,
+    blocSprt,
+    el("p", { class: "aide", style: "margin:12px 0 0" },
+      `${A.joueurs} joueurs par partie · adversaires : ${(A.adversaires || []).join(", ")} · ${A.paralleles} paires en parallèle · `
+      + `mis à jour à ${fmtHeure(A.maj)}${actif ? ", la page se rafraîchit toute seule toutes les 10 s" : ""}.`
+      + (A.texte ? ` Verdict : ${A.texte}` : ""))));
+}
+
+function surveillerArene() {
+  let derniere = 0;
+  const recharger = () => {
+    const s = document.createElement("script");
+    s.src = `arene.js?t=${Date.now()}`;
+    s.onload = s.onerror = () => { s.remove(); rendreArene(); };
+    document.head.appendChild(s);
+  };
+  setInterval(() => {
+    const actif = etatArene()?.actif;
+    // 10 s pendant un duel ; sinon une fois par minute, pour voir un duel qui démarre.
+    if (actif || Date.now() - derniere > 60000) { derniere = Date.now(); recharger(); }
+  }, 10000);
+}
+
 function rendreAnalyses() {
   const zone = document.getElementById("analyses");
   const comps = [...(D.comparaisons || [])].reverse();
@@ -905,7 +1009,7 @@ function rendreAnalyses() {
     return el("div", { class: "carte" },
       el("div", { class: "comparaison-entete" },
         el("div", {},
-          el("h2", {}, `Comparaison du ${fmtDate(cp.date)}`),
+          el("h2", {}, `${cp.source === "arène locale" ? "Arène locale" : "Duel CodinGame"} du ${fmtDate(cp.date)}`),
           el("div", { class: "fichiers" }, "Nouveau ", el("code", {}, cp.nouveau), " contre référence ", el("code", {}, cp.reference))),
         badge(type, icone, texte)),
       el("div", { class: "segmentee haute", role: "img",
@@ -919,7 +1023,8 @@ function rendreAnalyses() {
         tuile("Nouveau : points gagnés", pct(a), `${a.j || 0} parties · ${a.inc || 0} timeout/plantage`),
         tuile("Référence : points gagnés", pct(b), `${b.j || 0} parties · ${b.inc || 0} timeout/plantage`)),
       el("p", { class: "aide", style: "margin-top:10px" },
-        `Risque que la différence soit due au hasard : ${fmt(100 * (cp.risque_hasard ?? 1), 1)} % (on soumet sous 5 %). Adversaires : ${(cp.panel || []).join(", ")}.`),
+        (cp.elo ? `Écart estimé : ${cp.elo[0] > 0 ? "+" : ""}${cp.elo[0]} Elo (95 % : ${cp.elo[1]} à ${cp.elo[2]}). ` : "")
+        + `Risque que la différence soit due au hasard : ${fmt(100 * (cp.risque_hasard ?? 1), 1)} % (on soumet sous 5 %). Adversaires : ${(cp.panel || []).join(", ")}.`),
       (cp.paires || []).length ? el("details", {}, el("summary", {}, `Détail des ${cp.paires.length} paires`),
         tableau([
           { titre: "Adversaire", rendu: x => x.adversaire },
@@ -937,6 +1042,7 @@ function rendreAnalyses() {
   });
 
   zone.replaceChildren(
+    el("div", { id: "arene-direct" }),
     carte("Comment lire cette page", null,
       el("p", { class: "aide", style: "margin:0" },
         "Avant de soumettre : 1) tester.py doit être vert (aucun plantage, temps sous la limite) ; 2) cg.py comparer doit dire « Nouveau meilleur ». Sinon, on garde la version actuelle : chaque soumission remet le score dans l'incertitude.")),
@@ -955,6 +1061,7 @@ function rendreAnalyses() {
         { titre: "Profondeur min", rendu: t => t.prof == null ? "–" : String(t.prof), nombre: true },
         { titre: "Parties testées", rendu: t => String((t.fichiers || []).length), nombre: true },
       ], lignesTests)));
+  rendreArene();
 }
 
 function rendreVersions() {
@@ -1353,7 +1460,8 @@ if (!D) {
 } else {
   rendreEntete(); rendreVue(); rendreCombats(); rendreClassement(); rendreAnalyses(); rendreQualite(); rendreVersions();
   // Le compte à rebours de promotion avance même sans rechargement.
-  setInterval(rendreBarreLaterale, 30000);
+  setInterval(() => { rendreBarreLaterale(); rendreArene(); }, 30000);
+  surveillerArene();
 }
 </script>
 </body>

@@ -268,6 +268,21 @@ def ecart_elo(points_a, points_b):
     return f(moy), f(moy - 1.96 * et), f(moy + 1.96 * et)
 
 
+DIRECT = os.path.join(RACINE, "tableau", "arene.js")
+
+
+def ecrire_direct(etat):
+    """Progression lue par le tableau de bord toutes les 10 s (tableau/arene.js, non versionné)."""
+    etat["maj"] = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
+    try:
+        os.makedirs(os.path.dirname(DIRECT), exist_ok=True)
+        with open(DIRECT + ".tmp", "w", encoding="utf-8") as f:
+            f.write("window.ARENE = " + json.dumps(etat, ensure_ascii=False) + ";\n")
+        os.replace(DIRECT + ".tmp", DIRECT)
+    except OSError:
+        pass  # le suivi en direct ne doit jamais arrêter l'arène
+
+
 class Sprt:
     """Test séquentiel : s'arrête dès que « gain d'au moins ELO1 » ou « aucun gain » est établi.
     Erreurs 5 % / 5 %. Sur les paires décidées (les égalités ne comptent pas)."""
@@ -337,7 +352,7 @@ def main():
     plans = []
     for i in range(args.n):
         place = i % n
-        adversaires = [exe_adv[k % len(exe_adv)] for k in range(n - 1)]
+        adversaires = [exe_adv[(i + k) % len(exe_adv)] for k in range(n - 1)]
         plans.append((i, rng.randrange(10 ** 9), place, adversaires))
 
     def jouer_paire(plan):
@@ -354,8 +369,27 @@ def main():
              "B": {"pts": 0.0, "V": 0, "j": 0, "inc": 0, "pire_ms": 0.0}}
     a_mieux = b_mieux = egal = 0
     paires, pts_a, pts_b = [], [], []
+    sprt = Sprt(args.sprt) if args.sprt else None
+    direct = {"debut": datetime.datetime.now().astimezone().isoformat(timespec="seconds"), "en_cours": True,
+              "jeu": os.path.basename(dossier_jeu(args.nouveau)), "nouveau": nom_a, "reference": nom_b,
+              "adversaires": [os.path.basename(a) for a in adv_src], "joueurs": n, "max": args.n,
+              "paralleles": args.paralleles, "limite_ms": limite,
+              "sprt": {"elo": args.sprt, "llr": 0.0, "bas": sprt.bas, "haut": sprt.haut} if sprt else None}
+
+    def maj_direct():
+        A, B = stats["A"], stats["B"]
+        e = ecart_elo(pts_a, pts_b)
+        direct.update(joue=len(paires), nouveau_mieux=a_mieux, reference_mieux=b_mieux, pareil=egal,
+                      elo=[round(x) for x in e] if e else None,
+                      pts=[round(A["pts"] / max(1, A["j"]), 3), round(B["pts"] / max(1, B["j"]), 3)],
+                      incidents=[A["inc"], B["inc"]], pire_ms=[round(A["pire_ms"]), round(B["pire_ms"])],
+                      dernieres=[p["verdict"] for p in paires[-40:]])
+        if sprt:
+            direct["sprt"]["llr"] = round(sprt.llr, 3)
+        ecrire_direct(direct)
+
+    maj_direct()
     try:
-        sprt = Sprt(args.sprt) if args.sprt else None
         resultats = jouer_tout(jouer_paire, plans, args.paralleles,
                                arreter=lambda: bool(sprt and sprt.decision))
         for k, (plan, res) in enumerate(resultats, 1):
@@ -387,6 +421,7 @@ def main():
                            "incidents_nouveau": int(res["A"][1].startswith(("timeout", "sortie invalide"))),
                            "incidents_reference": int(res["B"][1].startswith(("timeout", "sortie invalide"))),
                            "partie_nouveau": None, "partie_reference": None})
+            maj_direct()
 
     except NotImplementedError as e:
         sys.exit(f"\n  arbitre.py n'est pas encore rempli : « {e} » reste à écrire "
@@ -422,6 +457,9 @@ def main():
     else:
         code, texte_v = "non_prouve", f"PAS DE DIFFÉRENCE PROUVÉE (risque de hasard {100 * min(p_a, p_b):.0f} %) : plus de paires"
     print(f"  VERDICT : {texte_v}")
+    maj_direct()
+    direct.update(en_cours=False, verdict=code, texte=texte_v)
+    ecrire_direct(direct)
     if code == "meilleur":
         print("  Avant de soumettre : confirmez avec le vrai arbitre (cg.py comparer), l'arène n'est juste que si arbitre.py l'est.")
 

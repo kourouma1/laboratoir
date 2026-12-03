@@ -6,3 +6,5 @@ tableau/donnees.js
 tableau/donnees.js.tmp
 __pycache__/
 *.pyc
+tableau/arene.js
+tableau/arene.js.tmp
