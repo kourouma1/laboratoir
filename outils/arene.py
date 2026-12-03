@@ -20,7 +20,9 @@ règle, l'arène se trompe. Vérifiez toujours la version retenue avec cg.py tes
 (le vrai arbitre de CodinGame) avant de la soumettre.
 """
 import argparse
+import collections
 import concurrent.futures
+import itertools
 import datetime
 import hashlib
 import importlib.util
@@ -234,10 +236,56 @@ def compiler(source):
     return exe
 
 
-def jouer_tout(jouer_paire, plans, paralleles):
-    """Joue les paires (en parallèle) ; un arbitre pas encore rempli donne un message clair."""
+def jouer_tout(jouer_paire, plans, paralleles, arreter=lambda: False):
+    """Joue les paires en parallèle, dans l'ordre ; n'en lance plus dès que arreter() est vrai."""
     with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, paralleles)) as pool:
-        yield from pool.map(jouer_paire, plans)
+        suite = iter(plans)
+        en_cours = collections.deque(pool.submit(jouer_paire, p) for p in itertools.islice(suite, max(1, paralleles)))
+        while en_cours:
+            yield en_cours.popleft().result()
+            if not arreter():
+                plan = next(suite, None)
+                if plan is not None:
+                    en_cours.append(pool.submit(jouer_paire, plan))
+
+
+# ---------- Elo et test séquentiel (SPRT, comme les testeurs de moteurs d'échecs) ----------
+def elo(score):
+    score = min(max(score, 0.001), 0.999)
+    return -400 * math.log10(1 / score - 1)
+
+
+def ecart_elo(points_a, points_b):
+    """Écart d'Elo estimé entre A et B (parties appariées) et son intervalle à 95 %."""
+    n = len(points_a)
+    if n < 2:
+        return None
+    d = [a - b for a, b in zip(points_a, points_b)]
+    moy = sum(d) / n
+    et = math.sqrt(sum((x - moy) ** 2 for x in d) / (n - 1)) / math.sqrt(n)
+    base = sum(points_b) / n
+    f = lambda delta: elo(base + delta) - elo(base)
+    return f(moy), f(moy - 1.96 * et), f(moy + 1.96 * et)
+
+
+class Sprt:
+    """Test séquentiel : s'arrête dès que « gain d'au moins ELO1 » ou « aucun gain » est établi.
+    Erreurs 5 % / 5 %. Sur les paires décidées (les égalités ne comptent pas)."""
+    def __init__(self, elo1, alpha=0.05, beta=0.05):
+        self.p1 = 1 / (1 + 10 ** (-elo1 / 400))
+        self.bas, self.haut = math.log(beta / (1 - alpha)), math.log((1 - beta) / alpha)
+        self.llr = 0.0
+        self.decision = None
+
+    def ajouter(self, verdict):
+        if verdict == "nouveau_mieux":
+            self.llr += math.log(self.p1 / 0.5)
+        elif verdict == "reference_mieux":
+            self.llr += math.log((1 - self.p1) / 0.5)
+        if self.llr >= self.haut:
+            self.decision = "meilleur"
+        elif self.llr <= self.bas:
+            self.decision = "pas_meilleur"
 
 
 def proba_hasard(a, b):
@@ -256,12 +304,17 @@ def main():
     ap.add_argument("reference", help="fichier .cpp de la version à battre")
     ap.add_argument("--adv", nargs="*", help="adversaires (.cpp) ; défaut : la référence")
     ap.add_argument("--joueurs", type=int, help="joueurs par partie ; défaut : le minimum du jeu")
-    ap.add_argument("-n", type=int, default=20, help="nombre de paires (défaut 20)")
+    ap.add_argument("-n", type=int, help="nombre de paires (défaut 100 ; avec --sprt : maximum, défaut 1000)")
+    ap.add_argument("--sprt", type=float, nargs="?", const=50, metavar="ELO",
+                    help="s'arrêter dès que c'est prouvé : gain d'au moins ELO (défaut 50) ou pas de gain")
     ap.add_argument("--limite", type=float, help="ms par tour ; défaut : LIMITE_TOUR_MS de l'arbitre")
     ap.add_argument("--graine", type=int, default=2026)
-    ap.add_argument("--paralleles", type=int, default=2, help="paires jouées en même temps (défaut 2)")
+    coeurs = max(1, (os.cpu_count() or 2) // 2)
+    ap.add_argument("--paralleles", type=int, default=coeurs, help=f"paires jouées en même temps (défaut {coeurs})")
     ap.add_argument("--arbitre", help="défaut : arbitre.py du dossier du bot")
     args = ap.parse_args()
+    if args.n is None:
+        args.n = 1000 if args.sprt else 100
 
     chemin_arbitre = args.arbitre or os.path.join(dossier_jeu(args.nouveau), "arbitre.py")
     Arbitre = charger_arbitre(os.path.abspath(chemin_arbitre))
@@ -276,7 +329,8 @@ def main():
     exe_adv = [compiler(a) for a in adv_src]
     nom_a, nom_b = os.path.relpath(args.nouveau, RACINE), os.path.relpath(args.reference, RACINE)
     print(f"  Arbitre : {os.path.relpath(chemin_arbitre, RACINE)}")
-    print(f"  {args.n} paires, {n} joueurs, limite {limite:.0f} ms/tour, {args.paralleles} en parallèle")
+    print(f"  {'au plus ' if args.sprt else ''}{args.n} paires, {n} joueurs, limite {limite:.0f} ms/tour, "
+          f"{args.paralleles} en parallèle" + (f", arrêt dès que prouvé (gain visé {args.sprt:g} Elo)" if args.sprt else ""))
     print(f"  NOUVEAU   {nom_a}\n  RÉFÉRENCE {nom_b}\n  ADVERSAIRES {', '.join(os.path.basename(a) for a in adv_src)}\n")
 
     rng = random.Random(args.graine)
@@ -299,9 +353,11 @@ def main():
     stats = {"A": {"pts": 0.0, "V": 0, "j": 0, "inc": 0, "pire_ms": 0.0},
              "B": {"pts": 0.0, "V": 0, "j": 0, "inc": 0, "pire_ms": 0.0}}
     a_mieux = b_mieux = egal = 0
-    paires = []
+    paires, pts_a, pts_b = [], [], []
     try:
-        resultats = jouer_tout(jouer_paire, plans, args.paralleles)
+        sprt = Sprt(args.sprt) if args.sprt else None
+        resultats = jouer_tout(jouer_paire, plans, args.paralleles,
+                               arreter=lambda: bool(sprt and sprt.decision))
         for k, (plan, res) in enumerate(resultats, 1):
             i, graine, place, _ = plan
             for cle in "AB":
@@ -312,6 +368,7 @@ def main():
                 s["V"] += rang == 0
                 s["inc"] += cause.startswith(("timeout", "sortie invalide"))
                 s["pire_ms"] = max(s["pire_ms"], pire)
+                (pts_a if cle == "A" else pts_b).append((n - 1 - rang) / (n - 1))
             ra, rb = res["A"][0], res["B"][0]
             if ra < rb:
                 a_mieux += 1; verdict = "nouveau_mieux"
@@ -319,6 +376,8 @@ def main():
                 b_mieux += 1; verdict = "reference_mieux"
             else:
                 egal += 1; verdict = "pareil"
+            if sprt:
+                sprt.ajouter(verdict)
             note = lambda c: f" ({c})" if c else ""
             print(f"  [{k:>3}/{args.n}] graine {graine:<10} place {place}  NOUVEAU {ra + 1}ᵉ{note(res['A'][1])}"
                   f"  RÉFÉRENCE {rb + 1}ᵉ{note(res['B'][1])}  -> {verdict.replace('_', ' ')}")
@@ -335,12 +394,25 @@ def main():
 
     p_a, p_b = proba_hasard(a_mieux, b_mieux), proba_hasard(b_mieux, a_mieux)
     A, B = stats["A"], stats["B"]
-    print(f"\n  Points moyens (1 = 1ᵉʳ, 0 = dernier) : NOUVEAU {A['pts'] / args.n:.2f}  RÉFÉRENCE {B['pts'] / args.n:.2f}")
+    joue = max(1, len(paires))
+    print(f"\n  {len(paires)} paires jouées" + (f" sur {args.n} au plus (arrêt anticipé)" if len(paires) < args.n else ""))
+    print(f"  Points moyens (1 = 1ᵉʳ, 0 = dernier) : NOUVEAU {A['pts'] / joue:.2f}  RÉFÉRENCE {B['pts'] / joue:.2f}")
+    e = ecart_elo(pts_a, pts_b)
+    if e:
+        print(f"  Écart estimé : {e[0]:+.0f} Elo (95 % de chances entre {e[1]:+.0f} et {e[2]:+.0f})")
     print(f"  Paires : NOUVEAU mieux {a_mieux} | RÉFÉRENCE mieux {b_mieux} | pareil {egal}")
     print(f"  Timeouts / sorties invalides : NOUVEAU {A['inc']}  RÉFÉRENCE {B['inc']}")
     print(f"  Pire tour mesuré : NOUVEAU {A['pire_ms']:.0f} ms  RÉFÉRENCE {B['pire_ms']:.0f} ms  (limite {limite:.0f})")
     if A["inc"]:
         code, texte_v = "incidents", "NE PAS SOUMETTRE (timeouts ou sorties invalides)"
+    elif sprt and sprt.decision == "meilleur":
+        code, texte_v = "meilleur", f"NOUVEAU MEILLEUR (test séquentiel : gain d'au moins {args.sprt:g} Elo probable, erreur 5 %)"
+    elif sprt and p_b < 0.05:
+        code, texte_v = "moins_bon", f"NOUVEAU MOINS BON (risque de hasard {100 * p_b:.1f} %)"
+    elif sprt and sprt.decision == "pas_meilleur":
+        code, texte_v = "non_prouve", f"PAS DE GAIN de {args.sprt:g} Elo (test séquentiel, erreur 5 %) : on garde la référence"
+    elif sprt:
+        code, texte_v = "non_prouve", f"PAS ENCORE TRANCHÉ après {len(paires)} paires : relancer avec un -n plus grand"
     elif p_a < 0.05:
         code, texte_v = "meilleur", f"NOUVEAU MEILLEUR (risque de hasard {100 * p_a:.1f} %)"
     elif p_b < 0.05:
@@ -364,7 +436,8 @@ def main():
             "panel": [os.path.basename(a) for a in adv_src],
             "stats": {k: {c: (round(v, 2) if isinstance(v, float) else v) for c, v in s.items()} for k, s in stats.items()},
             "nouveau_mieux": a_mieux, "reference_mieux": b_mieux, "pareil": egal,
-            "risque_hasard": round(min(p_a, 1.0), 4), "verdict": code, "texte": texte_v, "paires": paires,
+            "risque_hasard": round(min(p_a, 1.0), 4),
+            "elo": [round(x) for x in e] if e else None, "sprt_elo": args.sprt, "verdict": code, "texte": texte_v, "paires": paires,
         }, ensure_ascii=False) + "\n")
 
 

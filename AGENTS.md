@@ -75,7 +75,7 @@ python3 outils/tester.py --limite 50   # doit afficher « TOUT EST OK »
 | Énoncé du jeu | `python3 outils/cg.py enonce` |
 | Vérifier le bot (avant toute proposition) | `python3 outils/tester.py --limite <VRAIE limite en ms> --limite-premier <ms>` |
 | Récupérer des entrées réelles | `python3 outils/cg.py test --extraire` |
-| Duel local, sans quota | `python3 outils/arene.py bot.cpp versions/MEILLEURE.cpp -n 40` |
+| Duel local, sans quota, jusqu'à preuve | `python3 outils/arene.py bot.cpp versions/MEILLEURE.cpp --sprt` |
 | Duel sur CodinGame (vrai arbitre) | `python3 outils/cg.py comparer bot.cpp -n 10 --top 2` |
 | Archiver une version | `python3 outils/sauver.py "ce qui change"` |
 | Où en est le bot | `python3 outils/cg.py progres` |
@@ -132,4 +132,6 @@ limite, et le verdict du duel. Sans les deux, la réponse est « ne pas soumettr
   partie (`cg.py test --extraire`) et contrôler les écarts avec l'arbitre.
 - Une idée « évidemment meilleure » ne l'est souvent pas : sur Tron, les versions v5, v6, v7
   et v8 n'ont pas été prouvées plus fortes que la v4, qui est montée seule en Légende.
+- Un petit gain ne se prouve pas en une journée : 15 Elo demandent ~2 500 paires tranchées.
+  On cherche les gros gains (50 Elo et plus) et on laisse `arene.py --sprt` décider quand arrêter.
 - Soumettre tôt une version simple et valide (moins de 45 min après l'ouverture), puis améliorer.

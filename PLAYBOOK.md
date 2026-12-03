@@ -152,7 +152,7 @@ mais on peut le VOIR venir et être prêt.
 
 ## Protocole de soumission (à suivre à chaque fois)
 
-0. **Arène locale d'abord** (gratuit, rapide) : `python3 outils/arene.py bot.cpp versions/MEILLEURE.cpp -n 40`.
+0. **Arène locale d'abord** (gratuit, rapide) : `python3 outils/arene.py bot.cpp versions/MEILLEURE.cpp --sprt`.
    On ne passe à l'étape 2 (quotas de l'API) que si l'arène dit « NOUVEAU MEILLEUR ».
 1. `python3 outils/cg.py test --extraire` sur quelques parties → des cas réels dans `tests/`.
 2. `python3 outils/cg.py comparer bot.cpp -n 10 --top 2` → la nouvelle version contre
@@ -225,7 +225,12 @@ sur les **mêmes parties** (même graine : même carte, même place) et donne le
    > du joueur j ; tout le hasard passe par self.rng ; une action invalide élimine avec la cause
    > « sortie invalide : … ». Voici aussi la simulation de mon bot.cpp (section 5) pour les règles.
 2. Vérifier : `python3 outils/arene.py bot.cpp bot.cpp -n 4` → parties complètes, 0 sortie invalide.
-3. Comparer : `python3 outils/arene.py bot.cpp versions/MEILLEURE.cpp -n 40` (`--joueurs 3` si le jeu le permet).
+3. Comparer : `python3 outils/arene.py bot.cpp versions/MEILLEURE.cpp --sprt` (`--joueurs 3` si le jeu le permet).
+   `--sprt` = test séquentiel des testeurs de moteurs d'échecs : il joue jusqu'à ce que ce soit
+   **prouvé** (gain d'au moins 50 Elo, ou pas de gain), puis s'arrête. L'arène affiche aussi
+   l'**écart estimé en Elo** avec son intervalle à 95 % : tant que l'intervalle contient 0, rien n'est prouvé.
+   Ordres de grandeur (paires **tranchées**, les « pareil » ne comptent pas) : un gain de 100 Elo
+   se voit en ~60 paires, 50 Elo en ~250, 15 Elo demanderait ~2 500 paires (impossible en 6 h : on vise les gros gains).
 4. **Confirmer avec le vrai arbitre** (`cg.py comparer`) avant de soumettre : l'arène n'est juste
    que si `arbitre.py` l'est. Si l'arène et CodinGame ne sont pas d'accord, c'est `arbitre.py` qu'on corrige.
 

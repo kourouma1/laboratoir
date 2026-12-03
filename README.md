@@ -34,7 +34,7 @@ Ensuite, à chaque nouvelle version :
 
 ```bash
 python3 outils/tester.py                                      # plantages, temps, écarts avec l'arbitre
-python3 outils/arene.py bot.cpp versions/MEILLEURE.cpp -n 40  # duel local, sans quota
+python3 outils/arene.py bot.cpp versions/MEILLEURE.cpp --sprt # duel local jusqu'à preuve (Elo + SPRT)
 python3 outils/cg.py comparer bot.cpp -n 10 --top 2           # duel sur CodinGame (vrai arbitre)
 python3 outils/cg.py soumettre "ce qui change"                # PILOTE uniquement
 ```
