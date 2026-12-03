@@ -576,7 +576,25 @@ def cmd_soumettre(args):
             sys.exit("  Soumission ANNULÉE : tester.py a échoué.")
     print(f"\n  Cible : {chemin_cible()}   fichier : {os.path.relpath(args.code, RACINE)}")
     print("  RAPPEL : la soumission ÉCRASE celle de l'équipe, même si elle est moins bonne.")
-    if input("  Tapez OUI pour soumettre : ").strip() != "OUI":
+    # Garde-fou : une soumission annule une promotion en attente.
+    confirmation = "OUI"
+    try:
+        p = requete("GET", chemin_cible() + "/progress")
+    except Exception as e:  # sans réponse, on prévient sans bloquer
+        p = {}
+        print(f"  (état de la promotion inconnu : {e})")
+    if p.get("eligible_for_promotion"):
+        attente = p.get("next_promotion_in_seconds")
+        print("\n  " + "!" * 66)
+        print(f"  !!  PROMOTION EN COURS : le bot est au-dessus du boss ({p.get('league')}).")
+        if attente is not None:
+            print(f"  !!  Prochaine vague de promotion dans {round(attente / 60)} min.")
+        print("  !!  Soumettre maintenant ANNULE cette promotion.")
+        print("  " + "!" * 66)
+        confirmation = "OUI PROMOTION"
+    elif p.get("in_progress"):
+        print(f"  (matchs de classement en cours : {p.get('percentage', 0)} %, le score n'est pas encore stable)")
+    if input(f"  Tapez {confirmation} pour soumettre : ").strip() != confirmation:
         sys.exit("  Annulé.")
     r = requete("POST", chemin_cible() + "/submissions", {"language": LANGAGE, "code": lire_code(args.code)})
     print(f"  Soumis : submission_id = {r.get('submission_id')}")
